@@ -2913,7 +2913,15 @@
     if (sh_emp) sh_emp.textContent = empName;
 
     const sh_sig  = document.getElementById('sh_sigName');
-    if (sh_sig) sh_sig.textContent = abbreviateName(empName);
+    if (sh_sig) {
+      const tsSigUrl = getTimesheetSigDataUrl();
+      const tsSigTyped = getTimesheetSigName();
+      if (tsSigUrl) {
+        sh_sig.innerHTML = '<img src="' + tsSigUrl + '" alt="Signature" style="max-height:26px;max-width:160px;object-fit:contain;vertical-align:middle;display:inline-block;">';
+      } else {
+        sh_sig.textContent = tsSigTyped || abbreviateName(empName);
+      }
+    }
 
     // Update week ending date in sheet header
     const sh_week = document.getElementById('sh_weekDate');
@@ -3278,7 +3286,7 @@
   }
 
   function openSigModal(context) {
-    _activeSigContext = context === 'holiday' ? 'holiday' : 'van';
+    _activeSigContext = context === 'holiday' ? 'holiday' : (context === 'timesheet' ? 'timesheet' : 'van');
     const modal  = document.getElementById('sigModal');
     const canvas = document.getElementById('sigModalCanvas');
     modal.classList.add('open');
@@ -4130,6 +4138,7 @@
     document.getElementById('employeeName').value = name; // hidden input
     resolveWeekEnding();
     updateWeekLabel();
+    initTimesheetSigPad();
     renderAll();
   }
 
@@ -4157,6 +4166,7 @@
     // Employee set from login; no dropdown to populate
     resolveWeekEnding();
     updateWeekLabel();
+    initTimesheetSigPad();
     renderAll();
     renderVanHistory();
     // Restore section

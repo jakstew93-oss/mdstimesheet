@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mdsmiths-timesheet-v124';
+const CACHE_NAME = 'mdsmiths-timesheet-v125';
 const NAV_TIMEOUT_MS = 2500;
 const APP_SHELL = [
   './',
