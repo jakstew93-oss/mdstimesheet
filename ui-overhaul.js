@@ -155,13 +155,23 @@
    }
   }
 
-  // Inline section pills (desktop/tablet)
+  // Inline section pills (top bar on all screen sizes)
   let pills=header.querySelector('.uio-section-pills');
   if(!pills){
    pills=doc.createElement('nav');
    pills.className='uio-section-pills uio-only';
    pills.setAttribute('aria-label','Sections');
    brand?.after(pills);
+  }
+
+  // Omarchy Waybar live clock chip
+  let wbClock=header.querySelector('.uio-waybar-clock');
+  if(!wbClock){
+   wbClock=doc.createElement('div');
+   wbClock.className='uio-waybar-clock uio-only';
+   wbClock.id='uio-waybar-clock';
+   wbClock.innerHTML='<span class="uio-waybar-dot" aria-hidden="true"></span><span id="uio-wb-time">00:00:00</span>';
+   pills?.after(wbClock);
   }
 
   // User profile pill + popover menu
@@ -404,6 +414,60 @@
   if(fillEl)fillEl.style.setProperty('--uio-wp-pct',pct+'%');
  }
 
+ // ── OMARCHY TERMINAL WINDOW CHROME & WAYBAR CLOCK ─────────────────────────
+ function ensureTermBar(el,title,tag){
+  if(!el||el.querySelector(':scope > .uio-term-bar'))return;
+  const bar=doc.createElement('div');
+  bar.className='uio-term-bar uio-only';
+  bar.setAttribute('aria-hidden','true');
+  bar.innerHTML=
+   '<span class="uio-term-dots"><i></i><i></i><i></i></span>'
+   +'<span class="uio-term-title"><b>jak@omarchy</b>:~/'+title+'</span>'
+   +'<span class="uio-term-tag">['+tag+']</span>';
+  el.prepend(bar);
+ }
+
+ let wbTimer=null;
+ function tickWaybarClock(){
+  const el=doc.getElementById('uio-wb-time');
+  if(!el)return;
+  const d=new Date();
+  const p=n=>String(n).padStart(2,'0');
+  el.textContent=p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
+ }
+
+ function syncTerminalChrome(){
+  const isOmarchy=html.dataset.uiOverhaul==='on'&&html.dataset.appTheme==='omarchy';
+  if(!isOmarchy){
+   if(wbTimer){clearInterval(wbTimer);wbTimer=null}
+   return;
+  }
+  tickWaybarClock();
+  if(!wbTimer)wbTimer=setInterval(tickWaybarClock,1000);
+
+  const quick=doc.querySelector('.quickstart');
+  if(quick){
+   ensureTermBar(quick,'timesheet/quick-start','zsh');
+   if(!quick.querySelector('.uio-term-prompt')){
+    const pr=doc.createElement('div');
+    pr.className='uio-term-prompt uio-only';
+    pr.setAttribute('aria-hidden','true');
+    pr.innerHTML='<span class="uio-tp-user">jak@omarchy</span><span class="uio-tp-path">~/timesheet</span><span class="uio-tp-sym">❯</span><span class="uio-tp-cmd">./shift</span><span class="uio-tp-flag">--live</span><span class="uio-tp-cursor"></span>';
+    const hdr=quick.querySelector('.qs-header');
+    if(hdr)hdr.before(pr);
+   }
+  }
+
+  const hero=doc.getElementById('logTotals');
+  if(hero&&hero.children.length)ensureTermBar(hero,'timesheet/weekly-totals','btop');
+
+  doc.querySelectorAll('#mds-app .card').forEach(card=>{
+   const h2=card.querySelector('h2');
+   const slug=(h2?h2.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''):'panel')||'panel';
+   ensureTermBar(card,'mds/'+slug,'tty1');
+  });
+ }
+
  // ── APPEARANCE DIALOG SEGMENTED CONTROLS + PERSONAL TOGGLE ────────────────
  function buildSegmentedControl(selectId,shortMap){
   const sel=doc.getElementById(selectId);
@@ -511,6 +575,7 @@
   syncQuickStart();
   syncDayStrip();
   syncTotalsProgress();
+  syncTerminalChrome();
  }
 
  api.refresh=refresh;
