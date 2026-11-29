@@ -3,6 +3,7 @@
 (function(root){
  'use strict';
  const DEFAULT_ON_USERS=['Jak Stewart'];
+ const OMARCHY_OWNER='Jak Stewart';
  const PREF_KEY='mds_ui_overhaul'; // 'on' or 'off' personal toggle (only honoured when driver has Admin access)
  const STAGES=['startTime','timeOnSite','timeOffSite','endTime'];
  const STAGE_LABELS=['Start work','Arrived on site','Leaving site','Finish work'];
@@ -44,7 +45,11 @@
   return (parts[0][0]+(parts.length>1?parts[parts.length-1][0]:'')).toUpperCase();
  }
 
- const api={DEFAULT_ON_USERS,PREF_KEY,hasAccess,isEnabled,parseHours,initials,refresh:()=>{}};
+ function canUseOmarchy(userName){
+  return String(userName||'').trim()===OMARCHY_OWNER;
+ }
+
+ const api={DEFAULT_ON_USERS,OMARCHY_OWNER,PREF_KEY,hasAccess,isEnabled,canUseOmarchy,parseHours,initials,refresh:()=>{}};
  if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
  root.MDSUiOverhaul=api;
  if(!root.document)return;
@@ -61,6 +66,7 @@
   palette:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-5-4.5-8.6-10-8.6z"/></svg>',
   logout:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>',
   chev:'<svg class="uio-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>',
+  arch:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5C10.9 5.2 10.1 7.1 8.8 9.8c.8.8 1.8 1.6 3.3 2.5-1.7-.7-2.8-1.4-3.7-2.1-1.6 3.3-3.4 6.8-5.4 10.8 2.6-1.5 4.8-2.4 6.8-2.7-.1-.5-.2-1-.2-1.6 0-1.9 1-3.4 2.4-3.4s2.4 1.5 2.4 3.4c0 .6-.1 1.1-.2 1.6 2 .3 4.2 1.2 6.8 2.7-1.1-2.2-2.1-4.1-3-6-1-.8-2-1.7-3.8-2.5 1.3.4 2.2.8 3 1.2C14.7 8.4 13.7 6.3 12 2.5Z"/></svg>',
  };
 
  const SHORT_LABELS={
@@ -78,6 +84,7 @@
   ['sand','#486345','Sand'],
   ['arcade','#a8f06b','8-bit'],
   ['pacman','#ffe600','Pac-Man'],
+  ['omarchy','linear-gradient(135deg,#7aa2f7,#bb9af7)','Omarchy'],
  ];
 
  function currentUser(){
@@ -204,6 +211,7 @@
     dot.setAttribute('aria-label',label+' theme');
     dot.style.background=color;
     dot.addEventListener('click',()=>{
+     if(themeId==='omarchy'&&!canUseOmarchy(read('ts_auth_user')||''))return;
      const target=doc.querySelector('#app-theme-dialog [data-theme="'+themeId+'"]');
      if(target)target.click();
      else{
@@ -215,6 +223,7 @@
       }catch(_){}
      }
      syncThemeDots();
+     syncNavigation();
     });
     dotsHost.append(dot);
    }
@@ -236,22 +245,17 @@
    });
   }
 
-  // Mobile floating bottom nav
-  let bnav=doc.getElementById('uio-bottom-nav');
-  if(!bnav){
-   bnav=doc.createElement('nav');
-   bnav.id='uio-bottom-nav';
-   bnav.className='uio-bottom-nav uio-only';
-   bnav.setAttribute('aria-label','Main navigation');
-   doc.body.append(bnav);
-  }
+  // Clean up any legacy bottom nav if present
+  doc.getElementById('uio-bottom-nav')?.remove();
 
   html.dataset.uioNav='ready';
  }
 
  function syncThemeDots(){
   const cur=html.dataset.appTheme||'forest';
+  const allowOmarchy=canUseOmarchy(read('ts_auth_user')||'');
   doc.querySelectorAll('.uio-theme-dot').forEach(dot=>{
+   if(dot.dataset.uioTheme==='omarchy')dot.hidden=!allowOmarchy;
    dot.setAttribute('aria-pressed',String(dot.dataset.uioTheme===cur));
   });
  }
@@ -264,41 +268,38 @@
   const opts=sectionOptions();
   const current=sel?sel.value:'timesheet';
   const authUser=read('ts_auth_user')||'';
+  const isOmarchy=html.dataset.appTheme==='omarchy';
 
-  // Subtitle
+  // Brand mark & subtitle (Arch/Omarchy rice mode vs standard)
+  const mark=doc.querySelector('.uio-brand-mark');
+  if(mark){
+   if(isOmarchy&&mark.dataset.mode!=='omarchy'){mark.dataset.mode='omarchy';mark.innerHTML=ICONS.arch}
+   else if(!isOmarchy&&mark.dataset.mode!=='std'){mark.dataset.mode='std';mark.textContent='MD'}
+  }
   const sub=doc.getElementById('uio-section-subtitle');
   const activeOpt=opts.find(o=>o.value===current);
-  if(sub&&activeOpt)sub.textContent=activeOpt.fullLabel;
+  if(sub&&activeOpt){
+   sub.textContent=isOmarchy?'~/'+current:activeOpt.fullLabel;
+  }
 
-  // Rebuild section pills & bottom nav only when option list or selection changes
-  const sig=JSON.stringify([opts.map(o=>o.value),current]);
+  // Rebuild top section pills only when option list, selection, or theme mode changes
+  const sig=JSON.stringify([opts.map(o=>o.value),current,isOmarchy]);
   if(sig!==lastNavSig){
    lastNavSig=sig;
    const pills=doc.querySelector('.uio-section-pills');
-   const bnav=doc.getElementById('uio-bottom-nav');
    if(pills){
     pills.replaceChildren();
-    for(const opt of opts){
+    opts.forEach((opt,idx)=>{
      const btn=doc.createElement('button');
      btn.type='button';
      btn.className='uio-sec-pill';
      if(opt.value===current)btn.setAttribute('aria-current','page');
-     btn.innerHTML=(ICONS[opt.value]||ICONS.timesheet)+'<span>'+opt.label+'</span>';
+     btn.innerHTML=isOmarchy
+      ?'<span class="uio-ws-num">'+(idx+1)+'</span><span>'+opt.label.toLowerCase()+'</span>'
+      :(ICONS[opt.value]||ICONS.timesheet)+'<span>'+opt.label+'</span>';
      btn.addEventListener('click',()=>selectSection(opt.value));
      pills.append(btn);
-    }
-   }
-   if(bnav){
-    bnav.replaceChildren();
-    for(const opt of opts){
-     const btn=doc.createElement('button');
-     btn.type='button';
-     btn.className='uio-bnav-btn';
-     if(opt.value===current)btn.setAttribute('aria-current','page');
-     btn.innerHTML=(ICONS[opt.value]||ICONS.timesheet)+'<span>'+opt.label+'</span>';
-     btn.addEventListener('click',()=>selectSection(opt.value));
-     bnav.append(btn);
-    }
+    });
    }
   }
 
@@ -448,6 +449,35 @@
 
   const authUser=read('ts_auth_user')||'';
   const allowed=hasAccess(authUser);
+  const omarchyAllowed=canUseOmarchy(authUser);
+
+  // Exclusive Omarchy theme option (Jak Stewart only)
+  const optsWrap=dialog.querySelector('.app-theme-options');
+  if(optsWrap){
+   let omBtn=optsWrap.querySelector('[data-theme="omarchy"]');
+   if(!omBtn){
+    omBtn=doc.createElement('button');
+    omBtn.type='button';
+    omBtn.dataset.theme='omarchy';
+    omBtn.innerHTML='<span class="theme-colour" aria-hidden="true"></span>Omarchy';
+    omBtn.addEventListener('click',()=>{
+     if(!canUseOmarchy(read('ts_auth_user')||''))return;
+     html.dataset.appTheme='omarchy';
+     try{
+      const saved=JSON.parse(read('mds_appearance_v1')||'{}')||{};
+      saved.theme='omarchy';
+      write('mds_appearance_v1',JSON.stringify(saved));
+     }catch(_){}
+     dialog.querySelectorAll('[data-theme]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme==='omarchy')));
+     syncThemeDots();
+     syncNavigation();
+    });
+    optsWrap.append(omBtn);
+   }
+   omBtn.hidden=!omarchyAllowed;
+   omBtn.setAttribute('aria-pressed',String(html.dataset.appTheme==='omarchy'));
+  }
+
   let row=dialog.querySelector('.uio-pref');
   if(!row){
    row=doc.createElement('div');
@@ -470,6 +500,10 @@
   const on=isEnabled(u);
   if(on)html.dataset.uiOverhaul='on';
   else delete html.dataset.uiOverhaul;
+
+  if(html.dataset.appTheme==='omarchy'&&!canUseOmarchy(u)){
+   html.dataset.appTheme='forest';
+  }
 
   syncAppearanceDialog();
   if(!on)return;

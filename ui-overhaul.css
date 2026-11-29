@@ -6,7 +6,6 @@
 
 /* Hide overhaul-only injected elements whenever the feature is inactive */
 :root:not([data-ui-overhaul="on"]) .uio-only,
-:root:not([data-ui-overhaul="on"]) .uio-bottom-nav,
 :root:not([data-ui-overhaul="on"]) .uio-section-pills,
 :root:not([data-ui-overhaul="on"]) .uio-user-menu-wrap,
 :root:not([data-ui-overhaul="on"]) .uio-qs-progress,
@@ -55,7 +54,7 @@
     radial-gradient(960px 420px at 50% -140px, var(--accent-glow), transparent 68%),
     var(--bg) !important;
   background-attachment: fixed;
-  padding-bottom: 92px !important;
+  padding-bottom: 48px !important;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -394,80 +393,52 @@
   color: #f87171;
 }
 
-/* Mobile Floating Frosted-Glass Bottom Nav */
-:root[data-ui-overhaul="on"] .uio-bottom-nav {
-  display: none;
-  position: fixed;
-  left: 12px;
-  right: 12px;
-  bottom: max(10px, env(safe-area-inset-bottom));
-  z-index: 120;
-  padding: 6px;
-  border-radius: 20px;
-  background: var(--uio-glass);
-  backdrop-filter: blur(20px) saturate(170%);
-  -webkit-backdrop-filter: blur(20px) saturate(170%);
-  border: 1px solid color-mix(in srgb, var(--border2) 70%, transparent);
-  box-shadow: var(--uio-shadow-lg);
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 4px;
-}
-
-:root[data-ui-overhaul="on"] .uio-bnav-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  min-height: 48px;
-  padding: 5px 4px;
-  border: 0;
-  border-radius: 14px;
-  background: transparent;
-  color: var(--subtext);
-  font: 600 10px/1.1 inherit;
-  cursor: pointer;
-  transition: background 0.16s var(--uio-ease), color 0.16s var(--uio-ease), transform 0.12s;
-}
-
-:root[data-ui-overhaul="on"] .uio-bnav-btn svg {
-  width: 19px;
-  height: 19px;
-}
-
-:root[data-ui-overhaul="on"] .uio-bnav-btn[aria-current="page"] {
-  background: var(--accent-dim);
-  color: var(--accent);
-  font-weight: 700;
-}
-
-:root[data-ui-overhaul="on"] .uio-bnav-btn:active {
-  transform: scale(0.94);
-}
-
+/* Responsive top header: section pills wrap neatly onto a second top row on mobile (no bottom bar) */
 @media (max-width: 720px) {
-  :root[data-ui-overhaul="on"] .uio-section-pills { display: none; }
-  :root[data-ui-overhaul="on"] .uio-bottom-nav { display: grid; }
   :root[data-ui-overhaul="on"] #mds-app > header {
+    flex-wrap: wrap !important;
     margin: 0 -10px 6px !important;
     padding: 8px 12px !important;
+    gap: 8px !important;
   }
   :root[data-ui-overhaul="on"] #mds-app { padding: 0 10px; }
+  :root[data-ui-overhaul="on"] .uio-section-pills {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    justify-content: flex-start;
+    padding: 3px;
+  }
+  :root[data-ui-overhaul="on"] .uio-section-pills::-webkit-scrollbar { display: none; }
+  :root[data-ui-overhaul="on"] .uio-sec-pill {
+    flex: 1 0 auto;
+    justify-content: center;
+    padding: 0 11px;
+    min-height: 34px;
+    font-size: 12px;
+  }
   :root[data-ui-overhaul="on"] .uio-user-name { display: none; }
   :root[data-ui-overhaul="on"] .uio-user-trigger { padding: 4px 8px 4px 4px; gap: 4px; }
 }
 
-:root[data-ui-overhaul="on"][data-app-view="phone"] .uio-section-pills { display: none; }
-:root[data-ui-overhaul="on"][data-app-view="phone"] .uio-bottom-nav {
-  display: grid;
-  max-width: 420px;
-  margin: 0 auto;
+:root[data-ui-overhaul="on"][data-app-view="phone"] #mds-app > header {
+  flex-wrap: wrap !important;
+  gap: 8px !important;
 }
-
-/* Hide bottom nav while on login screen */
-:root[data-ui-overhaul="on"] body:has(#loginScreen:not(.hidden)) .uio-bottom-nav {
-  display: none !important;
+:root[data-ui-overhaul="on"][data-app-view="phone"] .uio-section-pills {
+  order: 3;
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+:root[data-ui-overhaul="on"][data-app-view="phone"] .uio-section-pills::-webkit-scrollbar { display: none; }
+:root[data-ui-overhaul="on"][data-app-view="phone"] .uio-sec-pill {
+  flex: 1 0 auto;
+  justify-content: center;
+  padding: 0 10px;
+  min-height: 34px;
+  font-size: 12px;
 }
 
 /* ── 4. SUB-TABS (LOG / BREAKS / PREVIEW / EXPORT) ───────────────────────── */
@@ -894,6 +865,11 @@
   transition: border-color 0.16s var(--uio-ease), transform 0.12s, box-shadow 0.16s !important;
 }
 
+:root[data-ui-overhaul="on"] .uio-theme-dot[hidden],
+:root[data-ui-overhaul="on"] #app-theme-dialog .app-theme-options button[hidden] {
+  display: none !important;
+}
+
 :root[data-ui-overhaul="on"] #app-theme-dialog .app-theme-options button:hover {
   border-color: var(--border2) !important;
   transform: translateY(-1px);
@@ -1046,5 +1022,276 @@
   :root[data-ui-overhaul="on"] * {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   9. OMARCHY RICE THEME (Exclusive to Jak Stewart)
+   Hyprland + Waybar + Tokyo Night terminal rice aesthetic
+   ═══════════════════════════════════════════════════════════════════════════ */
+:root[data-app-theme="omarchy"] {
+  --bg: #11131c;
+  --surface: #171a26;
+  --surface2: #1e2233;
+  --surface3: #262b40;
+  --card: #171a26;
+  --border: #323852;
+  --border2: #485073;
+  --accent: #7aa2f7;
+  --accent-hi: #7dcfff;
+  --accent-dim: rgba(122, 162, 247, 0.14);
+  --accent-border: rgba(122, 162, 247, 0.55);
+  --accent-glow: rgba(122, 162, 247, 0.34);
+  --text: #c0caf5;
+  --text2: #9aa5ce;
+  --subtext: #737aa2;
+  --on-accent: #11131c;
+  --om-purple: #bb9af7;
+  --om-cyan: #7dcfff;
+  --om-green: #9ece6a;
+  --om-amber: #e0af68;
+  --om-red: #f7768e;
+  --radius: 10px;
+  color-scheme: dark;
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] {
+  --uio-radius-sm: 6px;
+  --uio-radius-md: 8px;
+  --uio-radius-lg: 10px;
+  --uio-radius-xl: 12px;
+  --uio-glass: rgba(17, 19, 28, 0.84);
+  --uio-surface-elev: linear-gradient(180deg, rgba(26, 30, 46, 0.92) 0%, rgba(20, 23, 35, 0.96) 100%);
+  --uio-specular: inset 0 1px 0 rgba(125, 207, 255, 0.12);
+  --uio-shadow-sm: 0 4px 14px -4px rgba(0, 0, 0, 0.6);
+  --uio-shadow-md: 0 14px 36px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(122, 162, 247, 0.08);
+  --uio-shadow-lg: 0 24px 60px -14px rgba(0, 0, 0, 0.85), 0 0 24px -8px rgba(122, 162, 247, 0.25);
+  --uio-ring: 0 0 0 2px rgba(125, 207, 255, 0.55), 0 0 14px rgba(122, 162, 247, 0.35);
+}
+
+/* Appearance dialog swatch for Omarchy */
+:root[data-ui-overhaul="on"] #app-theme-dialog [data-theme="omarchy"] .theme-colour {
+  background: linear-gradient(135deg, #11131c 0%, #1e2233 42%, #7aa2f7 42%, #bb9af7 74%, #7dcfff 74%, #7dcfff 100%) !important;
+}
+
+/* Rice dot-grid + Tokyo Night wallpaper glow */
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] body {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  background:
+    radial-gradient(640px 360px at 14% -40px, rgba(122, 162, 247, 0.16), transparent 65%),
+    radial-gradient(560px 320px at 88% 8%, rgba(187, 154, 247, 0.14), transparent 65%),
+    radial-gradient(520px 320px at 50% 100%, rgba(125, 207, 255, 0.08), transparent 65%),
+    radial-gradient(rgba(122, 162, 247, 0.11) 1px, transparent 1px),
+    #11131c !important;
+  background-size: auto, auto, auto, 22px 22px, auto !important;
+  background-attachment: fixed !important;
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app :is(button, input, select, textarea) {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+}
+
+/* Floating Waybar-style top bar */
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app > header {
+  top: 8px !important;
+  margin: 8px 0 10px !important;
+  padding: 7px 12px !important;
+  min-height: 52px !important;
+  border-radius: 10px !important;
+  background: rgba(20, 23, 35, 0.88) !important;
+  border: 1px solid #414868 !important;
+  box-shadow: 0 8px 28px -8px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(125, 207, 255, 0.14) !important;
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] .uio-brand-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #7aa2f7 0%, #bb9af7 100%);
+  color: #11131c;
+  box-shadow: 0 0 16px -3px rgba(122, 162, 247, 0.65);
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] .uio-brand-mark svg {
+  width: 17px;
+  height: 17px;
+  display: block;
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app .header-company {
+  font-size: 11.5px !important;
+  letter-spacing: 0.04em !important;
+  text-transform: lowercase !important;
+  color: #7dcfff !important;
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] .uio-section-subtitle {
+  font-size: 10.5px;
+  color: #737aa2;
+}
+
+/* Waybar workspace pills */
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] .uio-section-pills {
+  border-radius: 8px;
+  background: rgba(17, 19, 28, 0.72);
+  border: 1px solid #323852;
+  padding: 3px;
+  gap: 3px;
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] .uio-sec-pill {
+  border-radius: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  letter-spacing: -0.01em;
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] .uio-ws-num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(122, 162, 247, 0.16);
+  color: #7aa2f7;
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] .uio-sec-pill[aria-current="page"] {
+  background: linear-gradient(135deg, #7aa2f7 0%, #7dcfff 100%);
+  color: #11131c;
+  box-shadow: 0 0 14px -2px rgba(122, 162, 247, 0.6);
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] .uio-sec-pill[aria-current="page"] .uio-ws-num {
+  background: rgba(17, 19, 28, 0.22);
+  color: #11131c;
+}
+
+/* Waybar user status pill */
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] .uio-user-trigger {
+  border-radius: 8px;
+  background: rgba(17, 19, 28, 0.75);
+  border: 1px solid #414868;
+  min-height: 36px;
+  font-size: 11.5px;
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] .uio-avatar {
+  border-radius: 6px;
+  border-color: #7aa2f7;
+}
+
+/* Sub-tabs as tmux / terminal window bar */
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app .tabs {
+  background: rgba(20, 23, 35, 0.85) !important;
+  border: 1px solid #323852 !important;
+  border-radius: 8px !important;
+  padding: 3px !important;
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app .tab {
+  min-height: 36px !important;
+  border-radius: 6px !important;
+  font-size: 11.5px !important;
+  color: #9aa5ce !important;
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app .tab.active {
+  background: linear-gradient(135deg, #7aa2f7 0%, #bb9af7 100%) !important;
+  color: #11131c !important;
+  box-shadow: 0 0 14px -3px rgba(187, 154, 247, 0.65) !important;
+}
+
+/* Hyprland Tiled Windows with active gradient border glow */
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app :is(.card, .quickstart, .totals-hero, .login-card, .entry-v2, .preview-hero, .holiday-allowance-card, .export-summary, .break-card, .mds-day, .week-ending-bar, .day-strip) {
+  border: 1.5px solid #383f5e !important;
+  border-radius: 10px !important;
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app :is(.quickstart, .totals-hero) {
+  border-color: rgba(122, 162, 247, 0.55) !important;
+  box-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(187, 154, 247, 0.18), inset 0 1px 0 rgba(125, 207, 255, 0.18) !important;
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app :is(.card, .entry-v2, .mds-day):hover {
+  border-color: rgba(122, 162, 247, 0.52) !important;
+}
+
+/* Prompt-style card titles (❯ heading) */
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app .card h2 {
+  font-size: 12px !important;
+  color: #7dcfff !important;
+  letter-spacing: 0.04em !important;
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app .card h2::before {
+  content: '❯';
+  width: auto;
+  height: auto;
+  background: transparent;
+  color: #bb9af7;
+  font-weight: 900;
+  font-size: 13px;
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app .qs-title {
+  color: #7dcfff !important;
+  letter-spacing: 0.08em !important;
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app .qs-title::before {
+  background: linear-gradient(180deg, #7dcfff, #bb9af7) !important;
+}
+
+/* Glowing Tokyo Night progress bars */
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] .uio-qs-seg.done,
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] .uio-wp-fill {
+  background: linear-gradient(90deg, #7aa2f7 0%, #7dcfff 55%, #bb9af7 100%) !important;
+  box-shadow: 0 0 12px rgba(125, 207, 255, 0.5) !important;
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app .day-pill.has-data:not(.active)::after {
+  background: #9ece6a;
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app .day-pill.active {
+  background: linear-gradient(135deg, #7aa2f7 0%, #7dcfff 100%) !important;
+  box-shadow: 0 0 18px -4px rgba(122, 162, 247, 0.7) !important;
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app .totals-hero-box.deduct .th-value {
+  color: #e0af68 !important;
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app .totals-hero-box.net .th-value {
+  color: #9ece6a !important;
+  text-shadow: 0 0 14px rgba(158, 206, 106, 0.45);
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app .btn-primary {
+  background: linear-gradient(135deg, #7aa2f7 0%, #7dcfff 100%) !important;
+  color: #11131c !important;
+  border-color: #7dcfff !important;
+  box-shadow: 0 6px 20px -6px rgba(122, 162, 247, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app .qs-stage.stamped {
+  background: rgba(158, 206, 106, 0.1) !important;
+  border-color: rgba(158, 206, 106, 0.5) !important;
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app .qs-stage.stamped .qs-stage-val {
+  color: #9ece6a !important;
+}
+
+@media (max-width: 720px) {
+  :root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app > header {
+    margin: 6px 0 8px !important;
   }
 }

@@ -51,4 +51,13 @@ test('ui-overhaul.css strictly scopes selectors to data-ui-overhaul and preserve
  assert.ok(css.includes(':root:not([data-ui-overhaul="on"])'));
  assert.ok(css.includes('#loginScreen.hidden'));
  assert.ok(!css.includes('#mds-app #loginScreen {'));
+ assert.ok(!css.includes('.uio-bottom-nav'));
+ assert.ok(css.includes('[data-app-theme="omarchy"]'));
+});
+
+test('Omarchy theme is strictly limited to Jak Stewart',()=>{
+ assert.equal(uio.canUseOmarchy('Jak Stewart'),true);
+ assert.equal(uio.canUseOmarchy('Cody Slack'),false);
+ assert.equal(uio.canUseOmarchy('Ash Kemp'),false);
+ assert.equal(uio.canUseOmarchy(''),false);
 });
