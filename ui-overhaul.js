@@ -233,7 +233,7 @@
       }catch(_){}
      }
      syncThemeDots();
-     syncNavigation();
+     refresh();
     });
     dotsHost.append(dot);
    }
@@ -534,7 +534,7 @@
      }catch(_){}
      dialog.querySelectorAll('[data-theme]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme==='omarchy')));
      syncThemeDots();
-     syncNavigation();
+     refresh();
     });
     optsWrap.append(omBtn);
    }
@@ -609,7 +609,9 @@
 
   const obs=new MutationObserver(scheduleRefresh);
   const app=doc.getElementById('mds-app')||doc.body;
-  obs.observe(app,{childList:true,subtree:true,attributes:true,attributeFilter:['class','data-app-theme']});
+  obs.observe(app,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+  const htmlObs=new MutationObserver(scheduleRefresh);
+  htmlObs.observe(html,{attributes:true,attributeFilter:['data-app-theme','data-app-layout','data-app-view']});
 
   root.addEventListener('storage',scheduleRefresh);
   root.addEventListener('mds-entry-saved',scheduleRefresh);

@@ -1074,7 +1074,11 @@
   background: linear-gradient(135deg, #11131c 0%, #1e2233 42%, #7aa2f7 42%, #bb9af7 74%, #7dcfff 74%, #7dcfff 100%) !important;
 }
 
-/* Rice dot-grid + Tokyo Night wallpaper glow */
+/* Rice dot-grid + Tokyo Night wallpaper glow (override shift-dial blobs cleanly) */
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] body::before {
+  display: none !important;
+}
+
 :root[data-ui-overhaul="on"][data-app-theme="omarchy"] body {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
   background:
@@ -1230,7 +1234,9 @@
   letter-spacing: 0.04em !important;
 }
 
-:root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app .card h2::before {
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app .card h2::before,
+:root[data-ui-overhaul="on"][data-app-theme="omarchy"] #mds-app .card > h2::before {
+  display: inline !important;
   content: '❯';
   width: auto;
   height: auto;
