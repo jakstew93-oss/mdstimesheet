@@ -1,0 +1,1035 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   MDS MODERN REFINED UI OVERHAUL
+   Strictly gated to :root[data-ui-overhaul="on"] so non-enrolled drivers
+   keep the exact existing UI until granted access via Admin controls.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Hide overhaul-only injected elements whenever the feature is inactive */
+:root:not([data-ui-overhaul="on"]) .uio-only,
+:root:not([data-ui-overhaul="on"]) .uio-bottom-nav,
+:root:not([data-ui-overhaul="on"]) .uio-section-pills,
+:root:not([data-ui-overhaul="on"]) .uio-user-menu-wrap,
+:root:not([data-ui-overhaul="on"]) .uio-qs-progress,
+:root:not([data-ui-overhaul="on"]) .uio-week-progress,
+:root:not([data-ui-overhaul="on"]) .uio-seg-group {
+  display: none !important;
+}
+
+/* ── 1. THEME-AWARE ELEVATION, GLASS & DEPTH TOKENS ──────────────────────── */
+:root[data-ui-overhaul="on"] {
+  --uio-radius-sm: 10px;
+  --uio-radius-md: 14px;
+  --uio-radius-lg: 18px;
+  --uio-radius-xl: 22px;
+  --uio-glass: color-mix(in srgb, var(--bg) 78%, transparent);
+  --uio-surface-elev: linear-gradient(180deg, color-mix(in srgb, var(--surface2) 48%, var(--surface)) 0%, var(--surface) 100%);
+  --uio-specular: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --uio-shadow-sm: 0 2px 8px -2px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.25);
+  --uio-shadow-md: 0 12px 32px -12px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.25);
+  --uio-shadow-lg: 0 22px 54px -16px rgba(0, 0, 0, 0.68), 0 4px 14px rgba(0, 0, 0, 0.3);
+  --uio-ring: 0 0 0 3px var(--accent-glow);
+  --uio-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-ui-overhaul="on"][data-app-theme="paper"],
+:root[data-ui-overhaul="on"][data-app-theme="sand"] {
+  --uio-glass: color-mix(in srgb, var(--surface) 84%, transparent);
+  --uio-surface-elev: linear-gradient(180deg, var(--surface) 0%, color-mix(in srgb, var(--surface2) 28%, var(--surface)) 100%);
+  --uio-specular: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --uio-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 12px -4px rgba(15, 23, 42, 0.07);
+  --uio-shadow-md: 0 2px 6px rgba(15, 23, 42, 0.05), 0 14px 32px -14px rgba(15, 23, 42, 0.14);
+  --uio-shadow-lg: 0 8px 24px -6px rgba(15, 23, 42, 0.14), 0 24px 48px -18px rgba(15, 23, 42, 0.18);
+}
+
+:root[data-ui-overhaul="on"]:is([data-app-theme="arcade"], [data-app-theme="pacman"]) {
+  --uio-radius-sm: 0px;
+  --uio-radius-md: 0px;
+  --uio-radius-lg: 0px;
+  --uio-radius-xl: 0px;
+  --uio-specular: none;
+}
+
+/* ── 2. BODY & CANVAS ATMOSPHERE ─────────────────────────────────────────── */
+:root[data-ui-overhaul="on"] body {
+  background:
+    radial-gradient(960px 420px at 50% -140px, var(--accent-glow), transparent 68%),
+    var(--bg) !important;
+  background-attachment: fixed;
+  padding-bottom: 92px !important;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+:root[data-ui-overhaul="on"] #mds-app {
+  max-width: 1160px;
+  padding: 0 18px;
+}
+
+/* ── 3. STICKY FROSTED-GLASS HEADER & NAVIGATION ─────────────────────────── */
+:root[data-ui-overhaul="on"] #mds-app > header {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 90 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  min-height: 64px !important;
+  margin: 0 -18px 8px !important;
+  padding: 10px 18px !important;
+  background: var(--uio-glass) !important;
+  backdrop-filter: blur(18px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent) !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .header-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+:root[data-ui-overhaul="on"] .uio-brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+:root[data-ui-overhaul="on"] .uio-brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--uio-radius-sm);
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hi) 100%);
+  color: var(--on-accent);
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 13px;
+  letter-spacing: -0.04em;
+  box-shadow: 0 4px 14px -4px var(--accent-glow);
+  flex-shrink: 0;
+}
+
+:root[data-ui-overhaul="on"] .uio-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  min-width: 0;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .header-company {
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.14em !important;
+  text-transform: uppercase;
+  color: var(--text) !important;
+}
+
+:root[data-ui-overhaul="on"] .uio-section-subtitle {
+  font-size: 11px;
+  color: var(--subtext);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Hide legacy cramped header controls when overhaul menu is mounted */
+:root[data-ui-overhaul="on"][data-uio-nav="ready"] #mds-app .section-select-wrap,
+:root[data-ui-overhaul="on"][data-uio-nav="ready"] #mds-app .header-status,
+:root[data-ui-overhaul="on"][data-uio-nav="ready"] #mds-app #app-theme-button,
+:root[data-ui-overhaul="on"][data-uio-nav="ready"] #mds-app .logout-btn {
+  display: none !important;
+}
+
+/* Desktop / Tablet inline section switcher pills */
+:root[data-ui-overhaul="on"] .uio-section-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  box-shadow: var(--uio-specular);
+}
+
+:root[data-ui-overhaul="on"] .uio-sec-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text2);
+  font: 600 12.5px/1 inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.18s var(--uio-ease), color 0.18s var(--uio-ease), transform 0.12s var(--uio-ease), box-shadow 0.18s var(--uio-ease);
+}
+
+:root[data-ui-overhaul="on"] .uio-sec-pill svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  opacity: 0.8;
+}
+
+:root[data-ui-overhaul="on"] .uio-sec-pill:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface3) 75%, transparent);
+}
+
+:root[data-ui-overhaul="on"] .uio-sec-pill[aria-current="page"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+  box-shadow: 0 3px 12px -3px var(--accent-glow);
+}
+
+:root[data-ui-overhaul="on"] .uio-sec-pill[aria-current="page"] svg {
+  opacity: 1;
+}
+
+:root[data-ui-overhaul="on"] .uio-sec-pill:active {
+  transform: scale(0.96);
+}
+
+/* User Profile Pill + Popover Menu */
+:root[data-ui-overhaul="on"] .uio-user-menu-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+:root[data-ui-overhaul="on"] .uio-user-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  font: 600 12.5px/1 inherit;
+  cursor: pointer;
+  box-shadow: var(--uio-specular);
+  transition: border-color 0.18s var(--uio-ease), background 0.18s var(--uio-ease), transform 0.12s var(--uio-ease);
+}
+
+:root[data-ui-overhaul="on"] .uio-user-trigger:hover {
+  border-color: var(--border2);
+  background: var(--surface3);
+}
+
+:root[data-ui-overhaul="on"] .uio-user-trigger:active {
+  transform: scale(0.97);
+}
+
+:root[data-ui-overhaul="on"] .uio-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accent-dim);
+  border: 1.5px solid var(--accent-border);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+:root[data-ui-overhaul="on"] .uio-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+:root[data-ui-overhaul="on"] .uio-user-name {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-ui-overhaul="on"] .uio-chev {
+  width: 14px;
+  height: 14px;
+  color: var(--subtext);
+  transition: transform 0.2s var(--uio-ease);
+}
+
+:root[data-ui-overhaul="on"] .uio-user-trigger[aria-expanded="true"] .uio-chev {
+  transform: rotate(180deg);
+}
+
+:root[data-ui-overhaul="on"] .uio-user-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 248px;
+  padding: 8px;
+  border-radius: var(--uio-radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  box-shadow: var(--uio-shadow-lg);
+  z-index: 200;
+  transform-origin: top right;
+  animation: uio-pop-in 0.16s var(--uio-ease);
+}
+
+:root[data-ui-overhaul="on"] .uio-user-popover[hidden] {
+  display: none;
+}
+
+@keyframes uio-pop-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+:root[data-ui-overhaul="on"] .uio-pop-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 6px;
+}
+
+:root[data-ui-overhaul="on"] .uio-pop-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+:root[data-ui-overhaul="on"] .uio-pop-meta strong {
+  font-size: 13.5px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:root[data-ui-overhaul="on"] .uio-pop-meta span {
+  font-size: 11px;
+  color: var(--subtext);
+}
+
+:root[data-ui-overhaul="on"] .uio-quick-themes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+:root[data-ui-overhaul="on"] .uio-theme-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.14s var(--uio-ease), border-color 0.14s;
+}
+
+:root[data-ui-overhaul="on"] .uio-theme-dot:hover {
+  transform: scale(1.12);
+}
+
+:root[data-ui-overhaul="on"] .uio-theme-dot[aria-pressed="true"] {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px var(--accent-glow);
+  transform: scale(1.08);
+}
+
+:root[data-ui-overhaul="on"] .uio-pop-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--uio-radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: 600 13px/1.2 inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s;
+}
+
+:root[data-ui-overhaul="on"] .uio-pop-item svg {
+  width: 16px;
+  height: 16px;
+  color: var(--subtext);
+  flex-shrink: 0;
+}
+
+:root[data-ui-overhaul="on"] .uio-pop-item:hover {
+  background: var(--surface2);
+}
+
+:root[data-ui-overhaul="on"] .uio-pop-item.uio-danger {
+  color: #f87171;
+}
+
+:root[data-ui-overhaul="on"] .uio-pop-item.uio-danger svg {
+  color: #f87171;
+}
+
+/* Mobile Floating Frosted-Glass Bottom Nav */
+:root[data-ui-overhaul="on"] .uio-bottom-nav {
+  display: none;
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 120;
+  padding: 6px;
+  border-radius: 20px;
+  background: var(--uio-glass);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  border: 1px solid color-mix(in srgb, var(--border2) 70%, transparent);
+  box-shadow: var(--uio-shadow-lg);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+}
+
+:root[data-ui-overhaul="on"] .uio-bnav-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 48px;
+  padding: 5px 4px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--subtext);
+  font: 600 10px/1.1 inherit;
+  cursor: pointer;
+  transition: background 0.16s var(--uio-ease), color 0.16s var(--uio-ease), transform 0.12s;
+}
+
+:root[data-ui-overhaul="on"] .uio-bnav-btn svg {
+  width: 19px;
+  height: 19px;
+}
+
+:root[data-ui-overhaul="on"] .uio-bnav-btn[aria-current="page"] {
+  background: var(--accent-dim);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+:root[data-ui-overhaul="on"] .uio-bnav-btn:active {
+  transform: scale(0.94);
+}
+
+@media (max-width: 720px) {
+  :root[data-ui-overhaul="on"] .uio-section-pills { display: none; }
+  :root[data-ui-overhaul="on"] .uio-bottom-nav { display: grid; }
+  :root[data-ui-overhaul="on"] #mds-app > header {
+    margin: 0 -10px 6px !important;
+    padding: 8px 12px !important;
+  }
+  :root[data-ui-overhaul="on"] #mds-app { padding: 0 10px; }
+  :root[data-ui-overhaul="on"] .uio-user-name { display: none; }
+  :root[data-ui-overhaul="on"] .uio-user-trigger { padding: 4px 8px 4px 4px; gap: 4px; }
+}
+
+:root[data-ui-overhaul="on"][data-app-view="phone"] .uio-section-pills { display: none; }
+:root[data-ui-overhaul="on"][data-app-view="phone"] .uio-bottom-nav {
+  display: grid;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+/* Hide bottom nav while on login screen */
+:root[data-ui-overhaul="on"] body:has(#loginScreen:not(.hidden)) .uio-bottom-nav {
+  display: none !important;
+}
+
+/* ── 4. SUB-TABS (LOG / BREAKS / PREVIEW / EXPORT) ───────────────────────── */
+:root[data-ui-overhaul="on"] #mds-app .tabs {
+  background: var(--surface2) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--uio-radius-md) !important;
+  padding: 4px !important;
+  gap: 4px !important;
+  margin: 6px 0 4px !important;
+  box-shadow: var(--uio-specular) !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .tab {
+  min-height: 40px !important;
+  border-radius: var(--uio-radius-sm) !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em !important;
+  text-transform: none !important;
+  color: var(--text2) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  transition: background 0.18s var(--uio-ease), color 0.18s var(--uio-ease), box-shadow 0.18s var(--uio-ease) !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .tab.active {
+  background: var(--accent) !important;
+  color: var(--on-accent) !important;
+  font-weight: 700 !important;
+  box-shadow: 0 3px 12px -3px var(--accent-glow) !important;
+}
+
+/* ── 5. ELEVATED CARDS, TYPOGRAPHY & FORM CONTROLS ───────────────────────── */
+:root[data-ui-overhaul="on"] #mds-app :is(.card, .quickstart, .totals-hero, .login-card, .entry-v2, .preview-hero, .holiday-allowance-card, .export-summary, .break-card, .mds-day) {
+  background: var(--uio-surface-elev) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--uio-radius-lg) !important;
+  box-shadow: var(--uio-specular), var(--uio-shadow-md) !important;
+  transition: border-color 0.2s var(--uio-ease), box-shadow 0.2s var(--uio-ease);
+}
+
+:root[data-ui-overhaul="on"] #mds-app .card h2 {
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.02em !important;
+  text-transform: none !important;
+  color: var(--text) !important;
+  margin-bottom: 14px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 9px !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .card h2::before {
+  content: '';
+  width: 4px;
+  height: 15px;
+  border-radius: 999px;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .card h2::after {
+  opacity: 0.25 !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .field label {
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.02em !important;
+  text-transform: none !important;
+  color: var(--text2) !important;
+  margin-bottom: 6px !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app input:not([type="checkbox"]):not([type="radio"]),
+:root[data-ui-overhaul="on"] #mds-app select:not(#sectionSelect),
+:root[data-ui-overhaul="on"] #mds-app textarea {
+  border-radius: var(--uio-radius-sm) !important;
+  border: 1px solid var(--border) !important;
+  background: var(--surface2) !important;
+  transition: border-color 0.16s var(--uio-ease), box-shadow 0.16s var(--uio-ease), background 0.16s !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app input:not([type="checkbox"]):not([type="radio"]):focus,
+:root[data-ui-overhaul="on"] #mds-app select:not(#sectionSelect):focus,
+:root[data-ui-overhaul="on"] #mds-app textarea:focus {
+  outline: none !important;
+  border-color: var(--accent) !important;
+  box-shadow: var(--uio-ring) !important;
+}
+
+/* Tactile Buttons */
+:root[data-ui-overhaul="on"] #mds-app .btn {
+  border-radius: var(--uio-radius-md) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.01em !important;
+  transition: transform 0.14s var(--uio-ease), box-shadow 0.18s var(--uio-ease), filter 0.16s !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .btn:active:not(:disabled) {
+  transform: scale(0.98) !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .btn-primary {
+  background: linear-gradient(180deg, var(--accent-hi) 0%, var(--accent) 100%) !important;
+  color: var(--on-accent) !important;
+  border: 1px solid var(--accent-border) !important;
+  box-shadow: 0 6px 20px -6px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .btn-primary:hover:not(:disabled) {
+  filter: brightness(1.04);
+}
+
+/* Pill Toggle Checkboxes (Food Allowance / Holiday) */
+:root[data-ui-overhaul="on"] #mds-app .checkbox-item {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 10px 14px !important;
+  border-radius: var(--uio-radius-md) !important;
+  border: 1px solid var(--border) !important;
+  background: var(--surface2) !important;
+  cursor: pointer;
+  transition: border-color 0.18s var(--uio-ease), background 0.18s var(--uio-ease) !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .checkbox-item:has(input:checked) {
+  background: var(--accent-dim) !important;
+  border-color: var(--accent-border) !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .checkbox-item input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 36px !important;
+  height: 22px !important;
+  border-radius: 999px !important;
+  background: var(--surface3) !important;
+  border: 1px solid var(--border2) !important;
+  position: relative;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.18s var(--uio-ease), border-color 0.18s;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .checkbox-item input[type="checkbox"]::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--text2);
+  transition: transform 0.18s var(--uio-ease), background 0.18s;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .checkbox-item input[type="checkbox"]:checked {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .checkbox-item input[type="checkbox"]:checked::after {
+  transform: translateX(14px);
+  background: var(--on-accent);
+}
+
+/* ── 6. QUICK START, STEPPER, DAY STRIP & TOTALS HERO ────────────────────── */
+:root[data-ui-overhaul="on"] #mds-app .week-ending-bar {
+  background: var(--uio-surface-elev) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--uio-radius-md) !important;
+  padding: 10px 14px !important;
+  box-shadow: var(--uio-specular), var(--uio-shadow-sm) !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app #weekThisWeek {
+  border-radius: 999px !important;
+  padding: 7px 14px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app #weekThisWeek[aria-pressed="true"] {
+  background: var(--accent-dim) !important;
+  color: var(--accent) !important;
+  border-color: var(--accent-border) !important;
+}
+
+/* Day Strip with mini progress bars */
+:root[data-ui-overhaul="on"] #mds-app .day-strip {
+  background: var(--uio-surface-elev) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--uio-radius-lg) !important;
+  padding: 6px !important;
+  gap: 6px !important;
+  box-shadow: var(--uio-specular), var(--uio-shadow-sm) !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .day-pill {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--uio-radius-sm) !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  padding: 10px 2px 12px !important;
+  transition: background 0.16s var(--uio-ease), border-color 0.16s, transform 0.12s !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .day-pill:hover:not(.active) {
+  background: var(--surface2) !important;
+  border-color: var(--border) !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .day-pill.has-data:not(.active) {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface2)) !important;
+  border-color: color-mix(in srgb, var(--accent-border) 55%, transparent) !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .day-pill::after {
+  content: '';
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: 4px;
+  height: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border2) 45%, transparent);
+  transform-origin: left;
+  transform: scaleX(var(--uio-day-fill, 0));
+  transition: transform 0.28s var(--uio-ease);
+}
+
+:root[data-ui-overhaul="on"] #mds-app .day-pill.has-data::after {
+  background: var(--accent);
+}
+
+:root[data-ui-overhaul="on"] #mds-app .day-pill.active::after {
+  background: color-mix(in srgb, var(--on-accent) 45%, transparent);
+}
+
+:root[data-ui-overhaul="on"] #mds-app .day-pill.active {
+  background: linear-gradient(180deg, var(--accent-hi) 0%, var(--accent) 100%) !important;
+  box-shadow: 0 6px 18px -6px var(--accent-glow) !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .day-pill.active .dp-name,
+:root[data-ui-overhaul="on"] #mds-app .day-pill.active .dp-num,
+:root[data-ui-overhaul="on"] #mds-app .day-pill.active .dp-hrs {
+  color: var(--on-accent) !important;
+}
+
+/* Quick Start Connected 4-Step Progress Track */
+:root[data-ui-overhaul="on"] .uio-qs-progress {
+  margin: 4px 0 14px;
+  padding: 10px 12px;
+  border-radius: var(--uio-radius-md);
+  background: var(--surface2);
+  border: 1px solid var(--border);
+}
+
+:root[data-ui-overhaul="on"] .uio-qs-prog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+:root[data-ui-overhaul="on"] .uio-qs-prog-head strong {
+  color: var(--accent);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-ui-overhaul="on"] .uio-qs-track {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+:root[data-ui-overhaul="on"] .uio-qs-seg {
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border2) 55%, transparent);
+  transition: background 0.25s var(--uio-ease), box-shadow 0.25s var(--uio-ease);
+}
+
+:root[data-ui-overhaul="on"] .uio-qs-seg.done {
+  background: var(--accent);
+  box-shadow: 0 0 10px -1px var(--accent-glow);
+}
+
+:root[data-ui-overhaul="on"] .uio-qs-seg.current {
+  background: color-mix(in srgb, var(--accent) 45%, var(--surface3));
+  animation: uio-pulse-bar 2s ease-in-out infinite;
+}
+
+@keyframes uio-pulse-bar {
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 1; }
+}
+
+:root[data-ui-overhaul="on"] #mds-app .qs-stage {
+  border-radius: var(--uio-radius-md) !important;
+  border: 1px solid var(--border) !important;
+  background: var(--surface2) !important;
+  transition: border-color 0.18s var(--uio-ease), background 0.18s var(--uio-ease), transform 0.12s, box-shadow 0.18s !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .qs-stage:hover {
+  border-color: var(--border2) !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .qs-stage.uio-stage-next {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px var(--accent-glow) !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .qs-stage.stamped {
+  background: var(--accent-dim) !important;
+  border-color: var(--accent-border) !important;
+}
+
+/* Totals Hero + Weekly Progress Bar */
+:root[data-ui-overhaul="on"] #mds-app .totals-hero {
+  border-top: 2px solid var(--accent) !important;
+  padding: 18px 16px !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .totals-hero-box {
+  border-radius: var(--uio-radius-md) !important;
+  background: var(--surface2) !important;
+  border: 1px solid var(--border) !important;
+  padding: 14px 8px !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .totals-hero-box .th-value {
+  font-size: 22px !important;
+  font-weight: 800 !important;
+}
+
+:root[data-ui-overhaul="on"] .uio-week-progress {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+:root[data-ui-overhaul="on"] .uio-wp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--subtext);
+  margin-bottom: 6px;
+}
+
+:root[data-ui-overhaul="on"] .uio-wp-head strong {
+  color: var(--text);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+:root[data-ui-overhaul="on"] .uio-wp-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface3);
+  overflow: hidden;
+}
+
+:root[data-ui-overhaul="on"] .uio-wp-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent) 0%, var(--accent-hi) 100%);
+  width: var(--uio-wp-pct, 0%);
+  transition: width 0.35s var(--uio-ease);
+}
+
+/* ── 7. APPEARANCE DIALOG — SWATCH CARDS & SEGMENTED CONTROLS ────────────── */
+:root[data-ui-overhaul="on"] #app-theme-dialog {
+  width: min(460px, calc(100% - 28px)) !important;
+  padding: 22px !important;
+  border-radius: var(--uio-radius-xl) !important;
+  border: 1px solid var(--border2) !important;
+  background: var(--surface) !important;
+  box-shadow: var(--uio-shadow-lg) !important;
+}
+
+:root[data-ui-overhaul="on"] #app-theme-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.58) !important;
+  backdrop-filter: blur(6px);
+}
+
+:root[data-ui-overhaul="on"] #app-theme-dialog .app-theme-options {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+
+:root[data-ui-overhaul="on"] #app-theme-dialog .app-theme-options button {
+  position: relative;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+  padding: 10px !important;
+  border-radius: var(--uio-radius-md) !important;
+  border: 1.5px solid var(--border) !important;
+  background: var(--surface2) !important;
+  transition: border-color 0.16s var(--uio-ease), transform 0.12s, box-shadow 0.16s !important;
+}
+
+:root[data-ui-overhaul="on"] #app-theme-dialog .app-theme-options button:hover {
+  border-color: var(--border2) !important;
+  transform: translateY(-1px);
+}
+
+:root[data-ui-overhaul="on"] #app-theme-dialog .app-theme-options button[aria-pressed="true"] {
+  border-color: var(--accent) !important;
+  background: var(--accent-dim) !important;
+  box-shadow: 0 0 0 2px var(--accent-glow) !important;
+}
+
+:root[data-ui-overhaul="on"] #app-theme-dialog .app-theme-options .theme-colour {
+  width: 100% !important;
+  height: 36px !important;
+  border-radius: 8px !important;
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  position: relative;
+  overflow: hidden;
+}
+
+:root[data-ui-overhaul="on"] #app-theme-dialog [data-theme="forest"] .theme-colour {
+  background: linear-gradient(135deg, #101513 0%, #1a211d 55%, #70e39d 55%, #70e39d 100%) !important;
+}
+:root[data-ui-overhaul="on"] #app-theme-dialog [data-theme="paper"] .theme-colour {
+  background: linear-gradient(135deg, #f5f6f8 0%, #ffffff 55%, #245dcc 55%, #245dcc 100%) !important;
+}
+:root[data-ui-overhaul="on"] #app-theme-dialog [data-theme="navy"] .theme-colour {
+  background: linear-gradient(135deg, #0c1728 0%, #1c3050 55%, #95b8ff 55%, #95b8ff 100%) !important;
+}
+:root[data-ui-overhaul="on"] #app-theme-dialog [data-theme="sand"] .theme-colour {
+  background: linear-gradient(135deg, #f2eee5 0%, #fffcf6 55%, #486345 55%, #486345 100%) !important;
+}
+:root[data-ui-overhaul="on"] #app-theme-dialog [data-theme="arcade"] .theme-colour {
+  background: linear-gradient(135deg, #17152c 0%, #24203f 55%, #a8f06b 55%, #a8f06b 100%) !important;
+  border-radius: 2px !important;
+}
+:root[data-ui-overhaul="on"] #app-theme-dialog [data-theme="pacman"] .theme-colour {
+  background: linear-gradient(135deg, #050509 0%, #344dff 55%, #ffe600 55%, #ffe600 100%) !important;
+  clip-path: none !important;
+  border-radius: 2px !important;
+}
+
+/* Segmented pills replacing native selects inside Appearance dialog */
+:root[data-ui-overhaul="on"] .uio-seg-group {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--uio-radius-md);
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  margin-bottom: 10px;
+}
+
+:root[data-ui-overhaul="on"] .uio-seg-btn {
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--uio-radius-sm);
+  background: transparent;
+  color: var(--text2);
+  font: 600 12px/1.1 inherit;
+  cursor: pointer;
+  transition: background 0.16s var(--uio-ease), color 0.16s;
+}
+
+:root[data-ui-overhaul="on"] .uio-seg-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+:root[data-ui-overhaul="on"] .appearance-layout-controls select.uio-hidden-select {
+  display: none !important;
+}
+
+/* ── 8. SECONDARY PAGES POLISH (LOGIN, ENTRIES, BREAKS, EXPORT, EXPENSES) ── */
+:root[data-ui-overhaul="on"] #mds-app #loginScreen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 82vh;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .login-card {
+  width: min(400px, 100%);
+  padding: 26px 22px !important;
+  border-radius: var(--uio-radius-xl) !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .entry-v2 {
+  padding: 14px 16px !important;
+  margin-bottom: 10px !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .etime {
+  border-radius: var(--uio-radius-sm) !important;
+  border: 1px solid var(--border) !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .break-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  border-radius: var(--uio-radius-md);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+:root[data-ui-overhaul="on"] #mds-app .break-table th {
+  background: var(--surface2);
+  color: var(--text2);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 10px 14px;
+}
+
+:root[data-ui-overhaul="on"] #mds-app .break-table td {
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+}
+
+:root[data-ui-overhaul="on"] #mds-app .break-table tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--surface2) 45%, transparent);
+}
+
+:root[data-ui-overhaul="on"] #mds-app .workflow-actions button,
+:root[data-ui-overhaul="on"] #mds-app .workflow-dialog button {
+  border-radius: var(--uio-radius-sm) !important;
+  font-weight: 600 !important;
+}
+
+:root[data-ui-overhaul="on"] .workflow-dialog {
+  border-radius: var(--uio-radius-xl) !important;
+  box-shadow: var(--uio-shadow-lg) !important;
+}
+
+:root[data-ui-overhaul="on"] .workflow-dialog::backdrop {
+  backdrop-filter: blur(6px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-ui-overhaul="on"] * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

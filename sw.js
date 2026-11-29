@@ -1,12 +1,14 @@
-const CACHE_NAME = 'mdsmiths-timesheet-v116';
+const CACHE_NAME = 'mdsmiths-timesheet-v117';
 const NAV_TIMEOUT_MS = 2500;
 const APP_SHELL = [
   './',
   './site-config.css?v=2',
-  './site-config.js?v=4',
+  './site-config.js?v=5',
   './drivers.js?v=3',
-  './admin.css?v=5',
-  './admin.js?v=8',
+  './admin.css?v=6',
+  './admin.js?v=9',
+  './ui-overhaul.css?v=1',
+  './ui-overhaul.js?v=1',
   './receipt-ocr.js?v=67',
   './vendor/ocr/tesseract.min.js',
   './vendor/ocr/worker.min.js',

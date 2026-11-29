@@ -19,6 +19,7 @@
    sundayReminder:["Jak Stewart"],
    whatIfBreak:["Jak Stewart"],
    splitDay:["Jak Stewart"],
+   uiOverhaul:["Jak Stewart"],
   },
   rates:{
    mileage:0.25,
@@ -59,6 +60,7 @@
     sundayReminder:strArr(f.sundayReminder,BASE_CONFIG.features.sundayReminder),
     whatIfBreak:strArr(f.whatIfBreak,BASE_CONFIG.features.whatIfBreak),
     splitDay:strArr(f.splitDay,BASE_CONFIG.features.splitDay),
+    uiOverhaul:strArr(f.uiOverhaul,BASE_CONFIG.features.uiOverhaul),
    },
    rates:{
     mileage:num(r.mileage,BASE_CONFIG.rates.mileage),
@@ -147,6 +149,7 @@
   state.notice=cleaned.notice;
   state.changelog=cleaned.changelog;
   if(root.MDSVehicleRegs&&typeof root.MDSVehicleRegs.refreshAll==='function')root.MDSVehicleRegs.refreshAll();
+  if(root.MDSUiOverhaul&&typeof root.MDSUiOverhaul.refresh==='function')root.MDSUiOverhaul.refresh();
   if(root.document){renderNotice();addWhatsNewPref();}
   return state;
  }

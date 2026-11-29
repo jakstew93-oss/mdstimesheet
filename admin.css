@@ -113,7 +113,7 @@
 }
 .adm-rollout-row {
   display: grid;
-  grid-template-columns: minmax(110px, 1fr) repeat(5, 42px);
+  grid-template-columns: minmax(104px, 1fr) repeat(6, 38px);
   align-items: center;
   gap: 4px;
   padding: 8px 0;

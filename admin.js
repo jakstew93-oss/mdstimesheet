@@ -248,6 +248,7 @@
   lines.push('   sundayReminder:'+JSON.stringify(cfg.features.sundayReminder)+',');
   lines.push('   whatIfBreak:'+JSON.stringify(cfg.features.whatIfBreak||['Jak Stewart'])+',');
   lines.push('   splitDay:'+JSON.stringify(cfg.features.splitDay||['Jak Stewart'])+',');
+  lines.push('   uiOverhaul:'+JSON.stringify(cfg.features.uiOverhaul||['Jak Stewart'])+',');
   lines.push('  },');
   lines.push('  rates:{');
   lines.push('   mileage:'+cfg.rates.mileage+',');
@@ -285,7 +286,7 @@
   const addedVans=(nextCfg?.fleet||[]).filter(([r])=>!oldVans.has(r)).map(([r,l])=>l?r+' ('+l+')':r);
   if(addedVans.length)items.push('New company van'+(addedVans.length>1?'s':'')+': '+addedVans.join(', ')+'.');
 
-  const featLabels={payEstimate:'Pay Estimate',shiftDial:'Shift Dial',sundayReminder:'Sunday Reminder',whatIfBreak:'Break-cliff What-If',splitDay:'Save & Next Job'};
+  const featLabels={payEstimate:'Pay Estimate',shiftDial:'Shift Dial',sundayReminder:'Sunday Reminder',whatIfBreak:'Break-cliff What-If',splitDay:'Save & Next Job',uiOverhaul:'Modern UI'};
   for(const [k,label] of Object.entries(featLabels)){
    const before=new Set(baseCfg?.features?.[k]||[]);
    const added=(nextCfg?.features?.[k]||[]).filter(u=>!before.has(u));
@@ -384,6 +385,7 @@
     sundayReminder:[...(src?.features?.sundayReminder||[])],
     whatIfBreak:[...(src?.features?.whatIfBreak||['Jak Stewart'])],
     splitDay:[...(src?.features?.splitDay||['Jak Stewart'])],
+    uiOverhaul:[...(src?.features?.uiOverhaul||['Jak Stewart'])],
    },
    rates:{...(src?.rates||{mileage:0.25,night:20,holidayHours:8,satX:1.5,sunX:1.5})},
    notice:{...(src?.notice||{id:'',text:'',expires:''})},
@@ -806,7 +808,7 @@
   const box=$('adm-rollouts');if(!box)return;
   box.replaceChildren();
   const loginUsers=workingRoster.filter(r=>r.password);
-  const feats=[['payEstimate','Pay'],['shiftDial','Dial'],['sundayReminder','Sun'],['whatIfBreak','Break'],['splitDay','Split']];
+  const feats=[['payEstimate','Pay'],['shiftDial','Dial'],['sundayReminder','Sun'],['whatIfBreak','Break'],['splitDay','Split'],['uiOverhaul','UI']];
   const head=document.createElement('div');head.className='adm-rollout-row adm-rollout-head';
   head.innerHTML='<span>Driver</span>'+feats.map(([,l])=>'<span>'+l+'</span>').join('');
   box.append(head);
