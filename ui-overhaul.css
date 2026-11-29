@@ -371,6 +371,10 @@
   transition: background 0.14s;
 }
 
+:root[data-ui-overhaul="on"] .uio-pop-item[hidden] {
+  display: none !important;
+}
+
 :root[data-ui-overhaul="on"] .uio-pop-item svg {
   width: 16px;
   height: 16px;
@@ -467,7 +471,14 @@
 }
 
 /* ── 4. SUB-TABS (LOG / BREAKS / PREVIEW / EXPORT) ───────────────────────── */
-:root[data-ui-overhaul="on"] #mds-app .tabs {
+:root[data-ui-overhaul="on"] #mds-app .tabs,
+:root[data-ui-overhaul="on"][data-shift-dial="on"] #mds-app .tabs {
+  position: relative !important;
+  top: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  right: auto !important;
+  max-width: none !important;
   background: var(--surface2) !important;
   border: 1px solid var(--border) !important;
   border-radius: var(--uio-radius-md) !important;
@@ -485,7 +496,7 @@
   letter-spacing: 0.01em !important;
   text-transform: none !important;
   color: var(--text2) !important;
-  display: inline-flex !important;
+  display: inline-flex;
   align-items: center !important;
   justify-content: center !important;
   gap: 6px !important;
@@ -961,7 +972,11 @@
 }
 
 /* ── 8. SECONDARY PAGES POLISH (LOGIN, ENTRIES, BREAKS, EXPORT, EXPENSES) ── */
-:root[data-ui-overhaul="on"] #mds-app #loginScreen {
+:root[data-ui-overhaul="on"] #mds-app #loginScreen.hidden {
+  display: none !important;
+}
+
+:root[data-ui-overhaul="on"] #mds-app #loginScreen:not(.hidden) {
   display: flex;
   flex-direction: column;
   align-items: center;

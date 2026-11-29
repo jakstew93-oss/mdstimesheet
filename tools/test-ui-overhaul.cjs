@@ -45,8 +45,10 @@ test('parseHours and initials helpers handle common formats',()=>{
  assert.equal(uio.initials(''),'MD');
 });
 
-test('ui-overhaul.css strictly scopes selectors to data-ui-overhaul',()=>{
+test('ui-overhaul.css strictly scopes selectors to data-ui-overhaul and preserves hidden states',()=>{
  const css=fs.readFileSync('ui-overhaul.css','utf8');
  assert.ok(css.includes(':root[data-ui-overhaul="on"]'));
  assert.ok(css.includes(':root:not([data-ui-overhaul="on"])'));
+ assert.ok(css.includes('#loginScreen.hidden'));
+ assert.ok(!css.includes('#mds-app #loginScreen {'));
 });
