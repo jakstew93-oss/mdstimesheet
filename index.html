@@ -3352,6 +3352,8 @@
           if (dataUrl) localStorage.setItem(TS_SIG_KEY + empSuffix(), dataUrl);
           else localStorage.removeItem(TS_SIG_KEY + empSuffix());
         } catch (_) {}
+        if (typeof renderSheet === 'function') renderSheet();
+        if (dataUrl && typeof showToast === 'function') showToast('Timesheet signature saved');
       }
       else _sigDataUrl = dataUrl;
       _renderSigPreview(_activeSigContext);
@@ -3402,7 +3404,12 @@
   }
 
   function getTimesheetSigDataUrl() {
-    return _timesheetSigDataUrl;
+    if (_timesheetSigDataUrl) return _timesheetSigDataUrl;
+    try {
+      const saved = localStorage.getItem(TS_SIG_KEY + empSuffix()) || '';
+      if (saved) _timesheetSigDataUrl = saved;
+      return saved;
+    } catch (_) { return ''; }
   }
 
   function getTimesheetSigName() {
@@ -3894,11 +3901,11 @@
             const sigBase64 = tsSigUrl.replace(/^data:image\/png;base64,/, '');
             const sigBytes  = Uint8Array.from(atob(sigBase64), c => c.charCodeAt(0));
             const sigImg    = await outDoc.embedPng(sigBytes);
-            const maxW = 148, maxH = 26;
+            const maxW = 190, maxH = 24;
             const scale = Math.min(maxW / sigImg.width, maxH / sigImg.height);
             const drawW = sigImg.width * scale;
             const drawH = sigImg.height * scale;
-            page.drawImage(sigImg, { x: 78, y: 74 + ((maxH - drawH) / 2), width: drawW, height: drawH });
+            page.drawImage(sigImg, { x: 80, y: 73 + ((maxH - drawH) / 2), width: drawW, height: drawH });
           } else if (tsSigTyped) {
             draw(tsSigTyped, 78, 81, font, 10);
           } else if (empName) {
