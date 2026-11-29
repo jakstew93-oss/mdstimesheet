@@ -2188,6 +2188,19 @@
     <p style="font-size:13px;color:var(--subtext);margin-bottom:14px;">
       Fills your logged entries directly into the MDSmiths timesheet PDF — ready to email to the office.
     </p>
+    <div class="field" style="margin-bottom:14px;">
+      <label>Signature (Optional)</label>
+      <div class="sig-pad-wrap">
+        <div class="sig-canvas-tap" onclick="openSigModal('timesheet')">
+          <canvas id="tsSigCanvas"></canvas>
+          <span class="sig-tap-hint" id="tsSigTapHint">Tap to sign</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input type="text" id="tsSigName" placeholder="Or type name e.g. J. Stewart" oninput="saveTimesheetSigName()" style="flex:1;padding:7px 10px;border-radius:8px;border:1.5px solid var(--border2);background:var(--bg);color:var(--text);font-size:14px;">
+          <button type="button" class="sig-clear-btn" onclick="clearTimesheetSigPad()">Clear</button>
+        </div>
+      </div>
+    </div>
     <button class="btn btn-primary" onclick="generatePDF()" style="margin-bottom:10px;" id="pdfBtn">Generate &amp; Download PDF</button>
   </div>
   <div class="card">
@@ -3095,7 +3108,7 @@
     if (name === 'entries') renderEntries();
     if (name === 'breaks')  { renderBreaks(); renderPayHistory(); }
     if (name === 'sheet')   renderSheet();
-    if (name === 'export')  renderSummary();
+    if (name === 'export')  { renderSummary(); initTimesheetSigPad(); }
   }
 
   function stepQty(id, delta) {
@@ -3132,6 +3145,9 @@
   // Stored signatures as data URLs (source of truth)
   let _sigDataUrl = '';
   let _holidaySigDataUrl = '';
+  let _timesheetSigDataUrl = '';
+  const TS_SIG_KEY = 'ts_timesheet_sig';
+  const TS_SIG_NAME_KEY = 'ts_timesheet_sig_name';
 
   function initSigPad() {
     // Auto-fill typed name with logged-in user if blank
@@ -3140,21 +3156,43 @@
       nameInput.value = localStorage.getItem(EMP_KEY) || '';
     }
     _renderSigPreview('van');
+    initTimesheetSigPad();
+  }
+
+  function initTimesheetSigPad() {
+    try {
+      _timesheetSigDataUrl = localStorage.getItem(TS_SIG_KEY + empSuffix()) || '';
+      const savedName = localStorage.getItem(TS_SIG_NAME_KEY + empSuffix()) || '';
+      const el = document.getElementById('tsSigName');
+      if (el) el.value = savedName;
+    } catch (_) {}
+    _renderSigPreview('timesheet');
+  }
+
+  function saveTimesheetSigName() {
+    try {
+      const el = document.getElementById('tsSigName');
+      const val = el ? el.value.trim() : '';
+      if (val) localStorage.setItem(TS_SIG_NAME_KEY + empSuffix(), val);
+      else localStorage.removeItem(TS_SIG_NAME_KEY + empSuffix());
+    } catch (_) {}
   }
 
   function _signatureState(context) {
-    const isHoliday = context === 'holiday';
-    return {
-      canvasId: isHoliday ? 'holidaySigCanvas' : 'sigCanvas',
-      hintId: isHoliday ? 'holidaySigTapHint' : 'sigTapHint',
-      dataUrl: isHoliday ? _holidaySigDataUrl : _sigDataUrl
-    };
+    if (context === 'holiday') {
+      return { canvasId: 'holidaySigCanvas', hintId: 'holidaySigTapHint', dataUrl: _holidaySigDataUrl };
+    }
+    if (context === 'timesheet') {
+      return { canvasId: 'tsSigCanvas', hintId: 'tsSigTapHint', dataUrl: _timesheetSigDataUrl };
+    }
+    return { canvasId: 'sigCanvas', hintId: 'sigTapHint', dataUrl: _sigDataUrl };
   }
 
   function _renderSigPreview(context) {
     if (!context) {
       _renderSigPreview('van');
       _renderSigPreview('holiday');
+      _renderSigPreview('timesheet');
       return;
     }
     const state = _signatureState(context);
@@ -3300,6 +3338,13 @@
       for (let i = 3; i < data.length; i += 4) { if (data[i] > 0) { hasInk = true; break; } }
       const dataUrl = hasInk ? _sigCanvasToCroppedDataUrl(canvas) : '';
       if (_activeSigContext === 'holiday') _holidaySigDataUrl = dataUrl;
+      else if (_activeSigContext === 'timesheet') {
+        _timesheetSigDataUrl = dataUrl;
+        try {
+          if (dataUrl) localStorage.setItem(TS_SIG_KEY + empSuffix(), dataUrl);
+          else localStorage.removeItem(TS_SIG_KEY + empSuffix());
+        } catch (_) {}
+      }
       else _sigDataUrl = dataUrl;
       _renderSigPreview(_activeSigContext);
     }
@@ -3329,12 +3374,32 @@
     _renderSigPreview('holiday');
   }
 
+  function clearTimesheetSigPad() {
+    _timesheetSigDataUrl = '';
+    const el = document.getElementById('tsSigName');
+    if (el) el.value = '';
+    try {
+      localStorage.removeItem(TS_SIG_KEY + empSuffix());
+      localStorage.removeItem(TS_SIG_NAME_KEY + empSuffix());
+    } catch (_) {}
+    _renderSigPreview('timesheet');
+  }
+
   function getSigDataUrl() {
     return _sigDataUrl;
   }
 
   function getHolidaySigDataUrl() {
     return _holidaySigDataUrl;
+  }
+
+  function getTimesheetSigDataUrl() {
+    return _timesheetSigDataUrl;
+  }
+
+  function getTimesheetSigName() {
+    const el = document.getElementById('tsSigName');
+    return el ? el.value.trim() : '';
   }
 
   function getSigName() {
@@ -3815,7 +3880,22 @@
 
         // Footer — signature + total only on last page
         if (ci === chunks.length - 1) {
-          if (empName) draw(abbreviateName(empName), 78, 81, font, 10);
+          const tsSigUrl = getTimesheetSigDataUrl();
+          const tsSigTyped = getTimesheetSigName();
+          if (tsSigUrl) {
+            const sigBase64 = tsSigUrl.replace(/^data:image\/png;base64,/, '');
+            const sigBytes  = Uint8Array.from(atob(sigBase64), c => c.charCodeAt(0));
+            const sigImg    = await outDoc.embedPng(sigBytes);
+            const maxW = 148, maxH = 26;
+            const scale = Math.min(maxW / sigImg.width, maxH / sigImg.height);
+            const drawW = sigImg.width * scale;
+            const drawH = sigImg.height * scale;
+            page.drawImage(sigImg, { x: 78, y: 74 + ((maxH - drawH) / 2), width: drawW, height: drawH });
+          } else if (tsSigTyped) {
+            draw(tsSigTyped, 78, 81, font, 10);
+          } else if (empName) {
+            draw(abbreviateName(empName), 78, 81, font, 10);
+          }
           const days_pdf  = getDailyBreaks();
           const totalGross = days_pdf.reduce((s, d) => s + d.totalMins, 0);
           if (totalGross > 0) { const h=Math.floor(totalGross/60),m=totalGross%60; draw(h>0?(m>0?`${h}h ${m}m`:`${h}h`):`${m}m`, C.tot, 81, boldFont); }
