@@ -393,52 +393,112 @@
   color: #f87171;
 }
 
-/* Responsive top header: section pills wrap neatly onto a second top row on mobile (no bottom bar) */
-@media (max-width: 720px) {
+/* Responsive top header: never squash controls on Fold / horizontal / mobile widths */
+:root[data-ui-overhaul="on"] #mds-app .header-brand,
+:root[data-ui-overhaul="on"] .uio-waybar-clock,
+:root[data-ui-overhaul="on"] .uio-user-menu-wrap {
+  flex-shrink: 0;
+}
+
+:root[data-ui-overhaul="on"] .uio-section-pills {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+:root[data-ui-overhaul="on"] .uio-section-pills::-webkit-scrollbar { display: none; }
+
+@media (max-width: 980px) {
   :root[data-ui-overhaul="on"] #mds-app > header {
     flex-wrap: wrap !important;
-    margin: 0 -10px 6px !important;
-    padding: 8px 12px !important;
-    gap: 8px !important;
+    gap: 8px 10px !important;
   }
-  :root[data-ui-overhaul="on"] #mds-app { padding: 0 10px; }
   :root[data-ui-overhaul="on"] .uio-section-pills {
     order: 3;
+    flex-basis: 100%;
     width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
     justify-content: flex-start;
     padding: 3px;
   }
-  :root[data-ui-overhaul="on"] .uio-section-pills::-webkit-scrollbar { display: none; }
   :root[data-ui-overhaul="on"] .uio-sec-pill {
     flex: 1 0 auto;
     justify-content: center;
-    padding: 0 11px;
-    min-height: 34px;
+    padding: 0 12px;
+    min-height: 36px;
     font-size: 12px;
   }
+}
+
+@media (max-width: 720px) {
+  :root[data-ui-overhaul="on"] #mds-app > header {
+    margin: 0 -10px 6px !important;
+    padding: 8px 12px !important;
+  }
+  :root[data-ui-overhaul="on"] #mds-app { padding: 0 10px; }
   :root[data-ui-overhaul="on"] .uio-user-name { display: none; }
   :root[data-ui-overhaul="on"] .uio-user-trigger { padding: 4px 8px 4px 4px; gap: 4px; }
 }
 
-:root[data-ui-overhaul="on"][data-app-view="phone"] #mds-app > header {
+:root[data-ui-overhaul="on"][data-app-view="phone"] #mds-app > header,
+:root[data-ui-overhaul="on"][data-app-view="unfolded"] #mds-app > header {
   flex-wrap: wrap !important;
-  gap: 8px !important;
+  gap: 8px 10px !important;
 }
-:root[data-ui-overhaul="on"][data-app-view="phone"] .uio-section-pills {
+:root[data-ui-overhaul="on"][data-app-view="phone"] .uio-section-pills,
+:root[data-ui-overhaul="on"][data-app-view="unfolded"] .uio-section-pills {
   order: 3;
+  flex-basis: 100%;
   width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
-:root[data-ui-overhaul="on"][data-app-view="phone"] .uio-section-pills::-webkit-scrollbar { display: none; }
-:root[data-ui-overhaul="on"][data-app-view="phone"] .uio-sec-pill {
+:root[data-ui-overhaul="on"][data-app-view="phone"] .uio-sec-pill,
+:root[data-ui-overhaul="on"][data-app-view="unfolded"] .uio-sec-pill {
   flex: 1 0 auto;
   justify-content: center;
-  padding: 0 10px;
+  padding: 0 11px;
   min-height: 34px;
   font-size: 12px;
+}
+
+/* Full-screen horizontal / unfolded Fold layout */
+@media (orientation: landscape) and (min-width: 640px) {
+  :root[data-ui-overhaul="on"]:not([data-app-view="phone"]) #mds-app {
+    max-width: 100% !important;
+    width: 100% !important;
+    padding-left: max(14px, env(safe-area-inset-left)) !important;
+    padding-right: max(14px, env(safe-area-inset-right)) !important;
+  }
+  :root[data-ui-overhaul="on"]:not([data-app-view="phone"]) #mds-app > header {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+  :root[data-ui-overhaul="on"]:not([data-app-view="phone"]) .mds-replacement {
+    grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr) !important;
+    gap: 14px !important;
+    align-items: start;
+  }
+  :root[data-ui-overhaul="on"]:not([data-app-view="phone"]) .mds-replacement > .week-ending-bar,
+  :root[data-ui-overhaul="on"]:not([data-app-view="phone"]) .mds-replacement > .day-strip,
+  :root[data-ui-overhaul="on"]:not([data-app-view="phone"]) #workflow-week-actions {
+    grid-column: 1 / -1 !important;
+  }
+  :root[data-ui-overhaul="on"]:not([data-app-view="phone"]) .totals-hero-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+  :root[data-ui-overhaul="on"]:not([data-app-view="phone"]) .adm-section {
+    max-width: 100% !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+}
+
+:root[data-ui-overhaul="on"][data-app-view="unfolded"] #mds-app {
+  max-width: 100% !important;
+  width: 100% !important;
+  padding-left: max(14px, env(safe-area-inset-left)) !important;
+  padding-right: max(14px, env(safe-area-inset-right)) !important;
+}
+:root[data-ui-overhaul="on"][data-app-view="unfolded"] .adm-section {
+  max-width: 100% !important;
 }
 
 /* ── 4. SUB-TABS (LOG / BREAKS / PREVIEW / EXPORT) ───────────────────────── */
