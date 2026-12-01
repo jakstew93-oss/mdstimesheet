@@ -67,7 +67,12 @@ window.calcHours = function(start, end) {
    const row=element('div',undefined,'workflow-week-row');
    row.append(element('span',weekLabel(key)+' · '+count+' '+(count===1?'entry':'entries')+(record?.archived?' · Archived':'')));
    const btns=element('div',undefined,'workflow-actions');
-   btns.append(button(key===week()?'Selected':'Open',()=>{if(selectWeek(key))d.close()}));
+   btns.append(button(key===week()?'Selected':'Open',()=>{
+    if(key===week()){d.close();return}
+    // An unfinished Quick Start entry used to block this silently (its message was hidden behind this box).
+    if(workingDraft()){confirmLeaveDraft(key);return}
+    if(selectWeek(key))d.close();
+   }));
    if(record){
     const delBtn=button('Delete',()=>{if(deleteSavedWeek(key))showWeeks()});
     delBtn.style.color='var(--danger, #ff6b6b)';
@@ -77,6 +82,25 @@ window.calcHours = function(start, end) {
    d.append(row);
   });
   d.append(button('Close',()=>d.close()));
+ }
+ function draftSummary(){
+  const d=draft(),labels={startTime:'Start',timeOnSite:'On site',timeOffSite:'Off site',endTime:'Finish'};
+  const parts=[];
+  if(d.jobNumber)parts.push('Job '+d.jobNumber);
+  api.timeFields.forEach(k=>{if(d[k])parts.push((labels[k]||k)+' '+d[k])});
+  if(d.food)parts.push('Food allowance');if(d.hol)parts.push('Holiday');
+  return parts.join(' · ');
+ }
+ function confirmLeaveDraft(key){
+  const d=dialog('Unfinished Quick Start entry');
+  d.append(element('p','You’ve got an entry in Quick Start that isn’t saved yet:'));
+  d.append(element('p',draftSummary(),'workflow-draft-summary'));
+  d.append(element('p','To keep it, close this and tap Save Entry first. Or clear it and open the week ending '+weekLabel(key)+'.'));
+  d.append(
+   button('Clear it and open that week',()=>{localStorage.removeItem('mds_qs_draft');if(selectWeek(key)){d.close();showToast('Opened the week ending '+weekLabel(key))}}),
+   button('Keep it and go back',()=>{d.close();document.querySelector('.quickstart')?.scrollIntoView({block:'start',behavior:'smooth'})}),
+   button('Back to saved weeks',()=>showWeeks())
+  );
  }
  function archiveWeek(){
   if(workingDraft()){showToast('Save or reset your Quick Start entry before archiving');return}
