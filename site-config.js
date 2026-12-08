@@ -16,7 +16,7 @@
   features:{
    payEstimate:["Martyn Evans","Oliver Spicer","Ash Kemp","Matthew Heath","Tobi Culver","Cody Slack","Michael Simpson","Cameron Simpson","Jak Stewart"],
    shiftDial:["Jak Stewart"],
-   sundayReminder:["Jak Stewart","Oliver Spicer"],
+   sundayReminder:["Jak Stewart","Oliver Spicer","Tobi Culver"],
    whatIfBreak:["Jak Stewart"],
    splitDay:["Jak Stewart"],
    uiOverhaul:["Jak Stewart"],
