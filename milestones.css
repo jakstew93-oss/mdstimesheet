@@ -1,0 +1,265 @@
+/* Milestones & Driver Stats section. */
+#section-milestones { max-width: 780px; margin: 0 auto; padding: 16px 14px 96px; }
+#section-milestones[hidden] { display: none !important; }
+:root[data-ui-overhaul="on"] #section-milestones { max-width: none; }
+
+#section-milestones .ms-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0 2px 14px;
+}
+#section-milestones .ms-head h2 { margin: 0 0 4px; font-size: 22px; color: var(--accent); }
+#section-milestones .ms-head p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--subtext); }
+
+/* Overall progress banner */
+#section-milestones .ms-banner {
+  margin-bottom: 14px;
+}
+#section-milestones .ms-banner-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+#section-milestones .ms-driver-name {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text);
+}
+#section-milestones .ms-driver-rank {
+  font-size: 12px;
+  color: var(--accent);
+  font-weight: 600;
+  margin-top: 2px;
+}
+#section-milestones .ms-count-pill {
+  font-family: var(--mono, monospace);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--accent);
+  white-space: nowrap;
+}
+#section-milestones .ms-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(128, 128, 128, 0.18);
+  overflow: hidden;
+}
+#section-milestones .ms-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.35s ease;
+}
+
+/* Timeframe filter pills */
+#section-milestones .ms-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+#section-milestones .ms-filter-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--subtext);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  min-height: 0;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+#section-milestones .ms-filter-btn.is-active {
+  background: var(--accent);
+  color: #0b1017;
+  border-color: var(--accent);
+}
+
+/* Stats grid */
+#section-milestones .ms-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+#section-milestones .ms-stat-card {
+  padding: 13px 14px !important;
+  margin: 0 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#section-milestones .ms-stat-label {
+  font-size: 12px;
+  color: var(--subtext);
+  font-weight: 500;
+}
+#section-milestones .ms-stat-value {
+  font-family: var(--mono, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.15;
+}
+#section-milestones .ms-stat-sub {
+  font-size: 11px;
+  color: var(--subtext);
+}
+
+/* Highlights / records card */
+#section-milestones .ms-records {
+  margin-bottom: 18px;
+}
+#section-milestones .ms-records h3,
+#section-milestones .ms-section-title {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--accent);
+}
+#section-milestones .ms-rec-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13.5px;
+}
+#section-milestones .ms-rec-row:last-child { border-bottom: none; padding-bottom: 0; }
+#section-milestones .ms-rec-row span { color: var(--subtext); }
+#section-milestones .ms-rec-row strong {
+  color: var(--text);
+  font-family: var(--mono, monospace);
+  text-align: right;
+}
+
+/* Milestone badges grid */
+#section-milestones .ms-badges-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+#section-milestones .ms-badge-card {
+  padding: 14px !important;
+  margin: 0 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: relative;
+  transition: border-color 0.2s ease, opacity 0.2s ease;
+}
+#section-milestones .ms-badge-card.is-unlocked {
+  border-color: var(--accent);
+}
+#section-milestones .ms-badge-card.is-locked {
+  opacity: 0.78;
+}
+#section-milestones .ms-badge-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#section-milestones .ms-badge-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  background: rgba(128, 128, 128, 0.1);
+}
+#section-milestones .ms-badge-card.is-unlocked .ms-badge-icon {
+  border-color: var(--accent);
+  background: rgba(128, 200, 150, 0.12);
+}
+#section-milestones .ms-badge-card.is-locked .ms-badge-icon {
+  filter: grayscale(0.85);
+}
+#section-milestones .ms-badge-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.25;
+}
+#section-milestones .ms-badge-desc {
+  font-size: 12px;
+  color: var(--subtext);
+  line-height: 1.35;
+  margin-top: 2px;
+}
+#section-milestones .ms-badge-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+  color: var(--subtext);
+  font-family: var(--mono, monospace);
+}
+#section-milestones .ms-badge-status {
+  font-weight: 700;
+}
+#section-milestones .ms-badge-card.is-unlocked .ms-badge-status {
+  color: var(--success);
+}
+#section-milestones .ms-badge-bar {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(128, 128, 128, 0.18);
+  overflow: hidden;
+}
+#section-milestones .ms-badge-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+#section-milestones .ms-badge-card.is-unlocked .ms-badge-bar > span {
+  background: var(--success);
+}
+
+#section-milestones .ms-empty {
+  text-align: center;
+  padding: 20px 14px;
+  color: var(--subtext);
+  font-size: 13.5px;
+}
+
+/* Responsive */
+@media (max-width: 580px) {
+  #section-milestones .ms-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #section-milestones .ms-badges-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 8-bit & Pac-Man pixel font adjustments */
+:root:is([data-app-theme=arcade],[data-app-theme=pacman]) #section-milestones .ms-stat-label,
+:root:is([data-app-theme=arcade],[data-app-theme=pacman]) #section-milestones .ms-badge-desc,
+:root:is([data-app-theme=arcade],[data-app-theme=pacman]) #section-milestones .ms-rec-row,
+:root:is([data-app-theme=arcade],[data-app-theme=pacman]) #section-milestones .ms-filter-btn {
+  font-size: 16px;
+}
+:root:is([data-app-theme=arcade],[data-app-theme=pacman]) #section-milestones .ms-badge-icon,
+:root:is([data-app-theme=arcade],[data-app-theme=pacman]) #section-milestones .ms-filter-btn,
+:root:is([data-app-theme=arcade],[data-app-theme=pacman]) #section-milestones .ms-count-pill {
+  border-radius: 0;
+}
