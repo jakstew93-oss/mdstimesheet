@@ -313,30 +313,40 @@
 
  function computePeriodPay(weeksMap,timeframe,user,payApi,breakFor,now){
   if(!payApi||!user)return null;
-  const allowed=Array.isArray(root.MDS_CONFIG?.features?.payEstimate)?root.MDS_CONFIG.features.payEstimate:payApi.ALLOWED_USERS;
-  if(!Array.isArray(allowed)||!allowed.includes(user))return null;
   let pref=null,savedText=null;
   try{
    pref=localStorage.getItem('mds_pay_estimate');
    savedText=localStorage.getItem(payApi.settingsKey(user));
   }catch(_){}
   if(pref==='off')return null;
+  if(pref!=='on'){
+   const allowed=Array.isArray(root.MDS_CONFIG?.features?.payEstimate)?root.MDS_CONFIG.features.payEstimate:payApi.ALLOWED_USERS;
+   if(!Array.isArray(allowed)||!allowed.includes(user))return null;
+  }
   if(payApi.needsRate(user,savedText))return null;
   let saved={};
   try{saved=JSON.parse(savedText||'{}')||{}}catch(_){}
   const settings=payApi.clean(saved);
-  let gross=0,net=0,weeksCounted=0;
+  let gross=0,takeHome=0,weeksCounted=0;
   Object.values(weeksMap||{}).forEach(bucket=>{
    const list=(Array.isArray(bucket?.entries)?bucket.entries:[]).filter(e=>e&&inTimeframe(e.date,timeframe,now));
    if(!list.length)return;
    const est=payApi.estimate(list,settings,breakFor);
-   if(est&&est.gross>0){
-    gross+=est.gross;
-    net+=est.net;
+   if(est&&(est.total>0||est.gross>0||est.takeHome>0)){
+    gross+=(Number(est.total)||Number(est.gross)||0);
+    takeHome+=(Number(est.takeHome)||0);
     weeksCounted++;
    }
   });
-  return {gross:Math.round(gross*100)/100,net:Math.round(net*100)/100,weeksCounted};
+  const avgWeeklyTakeHome=weeksCounted>0?takeHome/weeksCounted:0;
+  const projectedAnnualTakeHome=weeksCounted>0?Math.round(avgWeeklyTakeHome*52):0;
+  return {
+   gross:Math.round(gross*100)/100,
+   takeHome:Math.round(takeHome*100)/100,
+   avgWeeklyTakeHome:Math.round(avgWeeklyTakeHome*100)/100,
+   projectedAnnualTakeHome,
+   weeksCounted
+  };
  }
 
  const api={
@@ -539,8 +549,8 @@
    ['PAID HOURS',`${formatHours(periodStats.paidMins)}h`,`${formatHours(periodStats.weekendMins)}h weekend`],
    ['SHIFTS LOGGED',String(periodStats.shiftCount),`${periodStats.uniqueJobs} unique jobs`],
    ['NIGHTS AWAY',String(periodStats.nightsAway),`${periodStats.holidayDays} holiday days`],
-   payInfo&&payInfo.gross>0
-    ?['EST. GROSS',formatGBP(payInfo.gross),`~${formatGBP(payInfo.net)} take-home`]
+   payInfo&&payInfo.takeHome>0
+    ?['EST. TAKE-HOME',formatGBP(payInfo.takeHome),`Gross ${formatGBP(payInfo.gross)} · ~${formatGBP(payInfo.projectedAnnualTakeHome)}/yr`]
     :['BEST STREAK',`${allStats.bestStreak} wks`,`Current: ${allStats.currentStreak}w`]
   ];
   statTiles.forEach(([label,val,sub],i)=>{
@@ -635,7 +645,9 @@
   const badges=evaluateMilestones(allStats);
   checkNewUnlocks(badges);
 
-  const payInfo=computePeriodPay(weeksMap,activeTimeframe,user,root.MDSPay,breakFn,now);
+  let authUser=user;
+  try{authUser=localStorage.getItem(AUTH_KEY)||user}catch(_){}
+  const payInfo=computePeriodPay(weeksMap,activeTimeframe,authUser,root.MDSPay,breakFn,now);
 
   const unlockedCount=badges.filter(b=>b.unlocked).length;
   const totalBadges=badges.length;
@@ -683,9 +695,14 @@
 
   const payCardHtml=payInfo
    ?`<div class="card ms-stat-card ms-stat-pay">
-      <span class="ms-stat-label">Est. gross (${esc(timeframeLabel)})</span>
-      <strong class="ms-stat-value">${formatGBP(payInfo.gross)}</strong>
-      <span class="ms-stat-sub">~${formatGBP(payInfo.net)} take-home</span>
+      <span class="ms-stat-label">Est. take-home (${esc(timeframeLabel)})</span>
+      <strong class="ms-stat-value">${formatGBP(payInfo.takeHome)}</strong>
+      <span class="ms-stat-sub">Gross ${formatGBP(payInfo.gross)}</span>
+     </div>
+     <div class="card ms-stat-card ms-stat-pay">
+      <span class="ms-stat-label">Est. yearly take-home</span>
+      <strong class="ms-stat-value">${formatGBP(payInfo.projectedAnnualTakeHome)}</strong>
+      <span class="ms-stat-sub">~${formatGBP(payInfo.avgWeeklyTakeHome)}/wk pace</span>
      </div>`
    :'';
 
