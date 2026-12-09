@@ -1,5 +1,5 @@
-// Milestones & Driver Stats: all-time and period stats + unlockable driver milestones.
-// Added as a top-menu section (like Pocket Tools) and linked from the user profile popover.
+// Milestones & Driver Stats: all-time & period stats, travel vs on-site split, weekly hours chart,
+// YTD pay estimate, 19 unlockable/secret driver milestones, and shareable PNG stats card.
 (function(root){
  'use strict';
 
@@ -18,6 +18,25 @@
   if(a==null||b==null)return 0;
   const d=b-a;
   return d<0?d+1440:d;
+ }
+
+ // Split a 4-timestamp shift into travel (start->onSite + offSite->end) and on-site (onSite->offSite).
+ function entryTravelSplit(e){
+  if(!e||e.hol)return null;
+  const raw=[e.startTime,e.timeOnSite,e.timeOffSite,e.endTime].map(hmToMins);
+  if(raw.some(v=>v==null))return null;
+  const pts=[raw[0]];
+  let offset=0;
+  for(let i=1;i<4;i++){
+   let v=raw[i]+offset;
+   if(v<pts[i-1]){offset+=1440;v+=1440}
+   pts.push(v);
+  }
+  const total=pts[3]-pts[0];
+  if(total<=0||total>=1440)return null;
+  const onSite=Math.max(0,pts[2]-pts[1]);
+  const travel=Math.max(0,(pts[1]-pts[0])+(pts[3]-pts[2]));
+  return {travel,onSite,total};
  }
 
  // Default M D Smiths daily break schedule if app's breakFor isn't passed.
@@ -79,6 +98,14 @@
   return m?`${h}h ${m}m`:`${h}h`;
  }
 
+ function formatWeekLabel(iso){
+  if(!iso||!/^\d{4}-\d{2}-\d{2}$/.test(iso))return iso||'';
+  const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const day=Number(iso.slice(8,10));
+  const mon=months[Number(iso.slice(5,7))-1]||'';
+  return `${day} ${mon}`;
+ }
+
  function computeStats(weeksMap,options){
   const opts=options||{};
   const timeframe=opts.timeframe||'all';
@@ -87,18 +114,31 @@
 
   const entries=[];
   const activeWeeks=[];
-  const maxShiftsInWeek={count:0,week:null};
+  const weeklySeries=[];
+  let maxShiftsInWeek=0;
+  let maxPaidMinsInWeek=0;
+  let maxDaysWorkedInWeek=0;
 
-  Object.entries(weeksMap||{}).forEach(([weekKey,bucket])=>{
+  Object.entries(weeksMap||{}).sort(([a],[b])=>a.localeCompare(b)).forEach(([weekKey,bucket])=>{
    const list=Array.isArray(bucket?.entries)?bucket.entries:[];
    const filtered=list.filter(e=>e&&inTimeframe(e.date,timeframe,now));
    const workedInWeek=filtered.filter(e=>!e.hol&&entryMins(e)>0);
    if(workedInWeek.length){
     activeWeeks.push(weekKey);
-    if(workedInWeek.length>maxShiftsInWeek.count){
-     maxShiftsInWeek.count=workedInWeek.length;
-     maxShiftsInWeek.week=weekKey;
-    }
+    if(workedInWeek.length>maxShiftsInWeek)maxShiftsInWeek=workedInWeek.length;
+
+    // Per-week paid hours & distinct days worked
+    const weekDays={};
+    workedInWeek.forEach(e=>{
+     if(!e.date)return;
+     weekDays[e.date]=(weekDays[e.date]||0)+entryMins(e);
+    });
+    const daysWorkedCount=Object.keys(weekDays).length;
+    if(daysWorkedCount>maxDaysWorkedInWeek)maxDaysWorkedInWeek=daysWorkedCount;
+    let weekPaidMins=0;
+    Object.values(weekDays).forEach(m=>{weekPaidMins+=Math.max(0,m-(m>0?breakFor(m):0))});
+    if(weekPaidMins>maxPaidMinsInWeek)maxPaidMinsInWeek=weekPaidMins;
+    weeklySeries.push({week:weekKey,label:formatWeekLabel(weekKey),paidMins:weekPaidMins,paidHours:Math.round((weekPaidMins/60)*10)/10});
    }
    filtered.forEach(e=>entries.push(e));
   });
@@ -109,6 +149,9 @@
   let shiftCount=0;
   let weekendShifts=0;
   let earlyStarts=0;
+  let midnightFinishes=0;
+  let totalTravelMins=0;
+  let totalOnSiteMins=0;
   let longestShift=null;
   let earliestStart=null;
   let latestFinish=null;
@@ -117,10 +160,11 @@
    const date=e.date||'';
    const mins=entryMins(e);
    if(date){
-    const d=days[date]||(days[date]={mins:0,hol:false,food:false});
+    const d=days[date]||(days[date]={mins:0,hol:false,food:false,jobs:0,travelMins:0});
     d.mins+=mins;
     if(e.hol)d.hol=true;
     if(e.food)d.food=true;
+    if(!e.hol&&mins>0)d.jobs++;
    }
    if(!e.hol&&mins>0){
     shiftCount++;
@@ -137,13 +181,21 @@
      }
     }
     if(endM!=null&&startM!=null){
-     const adjEnd=endM<startM?endM+1440:endM;
+     const crossesMidnight=endM<startM;
+     const adjEnd=crossesMidnight?endM+1440:endM;
+     if(crossesMidnight&&endM>0)midnightFinishes++; // Finished past 00:00
      if(!latestFinish||adjEnd>latestFinish.mins){
       latestFinish={mins:adjEnd,time:e.endTime,date};
      }
     }
     if(!longestShift||mins>longestShift.mins){
      longestShift={mins,date,jobNumber:String(e.jobNumber||'').trim()};
+    }
+    const split=entryTravelSplit(e);
+    if(split){
+     totalTravelMins+=split.travel;
+     totalOnSiteMins+=split.onSite;
+     if(date&&days[date])days[date].travelMins+=split.travel;
     }
    }
    const reg=String(e.vehicleReg||'').trim().toUpperCase().replace(/\s+/g,' ');
@@ -153,6 +205,8 @@
   });
 
   let paidMins=0,weekdayMins=0,weekendMins=0,nightsAway=0,holidayDays=0;
+  let maxJobsInDay=0;
+  let longestTravelDay=null;
   Object.entries(days).forEach(([date,d])=>{
    const paid=Math.max(0,d.mins-(d.mins>0?breakFor(d.mins):0));
    paidMins+=paid;
@@ -160,6 +214,10 @@
    if(dow===0||dow===6)weekendMins+=paid;else weekdayMins+=paid;
    if(d.hol&&!d.mins)holidayDays++;
    if(d.food)nightsAway++;
+   if(d.jobs>maxJobsInDay)maxJobsInDay=d.jobs;
+   if(d.travelMins>0&&(!longestTravelDay||d.travelMins>longestTravelDay.mins)){
+    longestTravelDay={mins:d.travelMins,date};
+   }
   });
 
   let topReg=null;
@@ -175,6 +233,9 @@
    paidHours:paidMins/60,
    weekdayMins,
    weekendMins,
+   totalTravelMins,
+   totalOnSiteMins,
+   longestTravelDay,
    shiftCount,
    weekendShifts,
    uniqueJobs:uniqueJobs.size,
@@ -183,11 +244,17 @@
    nightsAway,
    holidayDays,
    earlyStarts,
+   midnightFinishes,
+   maxJobsInDay,
+   maxDaysWorkedInWeek,
+   maxPaidMinsInWeek,
+   maxPaidHoursInWeek:maxPaidMinsInWeek/60,
    longestShift,
    earliestStart,
    latestFinish,
    weeksLogged:activeWeeks.length,
-   maxShiftsInWeek:maxShiftsInWeek.count,
+   maxShiftsInWeek,
+   weeklySeries:weeklySeries.slice(-10),
    currentStreak:streaks.current,
    bestStreak:streaks.best
   };
@@ -199,13 +266,20 @@
   {id:'hours-100',icon:'⚡',title:'Century Club',desc:'Clock 100 paid hours.',target:100,value:s=>Math.floor(s.paidHours),unit:'hrs'},
   {id:'hours-500',icon:'🔥',title:'500-Hour Veteran',desc:'Clock 500 paid hours.',target:500,value:s=>Math.floor(s.paidHours),unit:'hrs'},
   {id:'hours-1000',icon:'👑',title:'1,000-Hour Legend',desc:'Clock 1,000 paid hours.',target:1000,value:s=>Math.floor(s.paidHours),unit:'hrs'},
+  {id:'monster-week',icon:'🦾',title:'Monster Week',desc:'Clock 60+ paid hours in a single week.',target:60,value:s=>Math.floor(s.maxPaidHoursInWeek),unit:'hrs'},
   {id:'weekend-warrior',icon:'🛠️',title:'Weekend Warrior',desc:'Complete 5 Saturday or Sunday shifts.',target:5,value:s=>s.weekendShifts,unit:'shifts'},
+  {id:'full-house',icon:'🃏',title:'Full House',desc:'Work all 7 days (Mon–Sun) in a single week.',target:7,value:s=>s.maxDaysWorkedInWeek,unit:'days'},
   {id:'night-owl',icon:'🌙',title:'Night Away Regular',desc:'Log 10 nights away.',target:10,value:s=>s.nightsAway,unit:'nights'},
   {id:'early-bird',icon:'🌅',title:'Early Riser',desc:'Start work at or before 04:30 on 5 shifts.',target:5,value:s=>s.earlyStarts,unit:'starts'},
+  {id:'midnight-oil',icon:'🦉',title:'Midnight Oil',desc:'Finish past midnight on 3 shifts.',target:3,value:s=>s.midnightFinishes,unit:'shifts'},
   {id:'long-haul',icon:'💪',title:'Long Haul',desc:'Complete a shift of 12 hours or more.',target:12,value:s=>s.longestShift?Math.floor(s.longestShift.mins/60):0,unit:'hrs'},
+  {id:'multi-jobber',icon:'🔀',title:'Multi-Jobber',desc:'Log 3 or more separate jobs in a single day.',target:3,value:s=>s.maxJobsInDay,unit:'jobs'},
   {id:'fleet-explorer',icon:'🚐',title:'Fleet Explorer',desc:'Drive 3 different company vans.',target:3,value:s=>s.uniqueVans,unit:'vans'},
+  {id:'van-loyalist',icon:'🔑',title:'Van Loyalist',desc:'Log 50 shifts in the same vehicle reg.',target:50,value:s=>s.topReg?s.topReg.count:0,unit:'shifts'},
   {id:'streak-4',icon:'📆',title:'Month of Mondays',desc:'Log timesheets 4 weeks in a row.',target:4,value:s=>s.bestStreak,unit:'wks'},
-  {id:'streak-12',icon:'🏆',title:'Unstoppable Quarter',desc:'Log timesheets 12 weeks in a row.',target:12,value:s=>s.bestStreak,unit:'wks'}
+  {id:'streak-12',icon:'🏆',title:'Unstoppable Quarter',desc:'Log timesheets 12 weeks in a row.',target:12,value:s=>s.bestStreak,unit:'wks'},
+  {id:'secret-beast',icon:'🐉',title:'16-Hour Beast',desc:'Complete a single shift of 16 hours or more.',target:16,value:s=>s.longestShift?Math.floor(s.longestShift.mins/60):0,unit:'hrs',secret:true},
+  {id:'secret-road-warrior',icon:'🛣️',title:'Road Warrior',desc:'Log 4 or more hours of travel in a single day.',target:240,value:s=>s.longestTravelDay?s.longestTravelDay.mins:0,unit:'mins',secret:true}
  ];
 
  function evaluateMilestones(stats){
@@ -223,23 +297,54 @@
     raw,
     unit:m.unit,
     pct,
-    unlocked
+    unlocked,
+    secret:!!m.secret
    };
   });
  }
 
  function driverRank(unlockedCount){
-  if(unlockedCount>=11)return 'Site Legend';
-  if(unlockedCount>=8)return 'Master Spark';
-  if(unlockedCount>=5)return 'Road Veteran';
-  if(unlockedCount>=2)return 'Steady Grafter';
+  if(unlockedCount>=15)return 'Site Legend';
+  if(unlockedCount>=11)return 'Master Spark';
+  if(unlockedCount>=7)return 'Road Veteran';
+  if(unlockedCount>=3)return 'Steady Grafter';
   return 'Fresh on Site';
+ }
+
+ function computePeriodPay(weeksMap,timeframe,user,payApi,breakFor,now){
+  if(!payApi||!user)return null;
+  const allowed=Array.isArray(root.MDS_CONFIG?.features?.payEstimate)?root.MDS_CONFIG.features.payEstimate:payApi.ALLOWED_USERS;
+  if(!Array.isArray(allowed)||!allowed.includes(user))return null;
+  let pref=null,savedText=null;
+  try{
+   pref=localStorage.getItem('mds_pay_estimate');
+   savedText=localStorage.getItem(payApi.settingsKey(user));
+  }catch(_){}
+  if(pref==='off')return null;
+  if(payApi.needsRate(user,savedText))return null;
+  let saved={};
+  try{saved=JSON.parse(savedText||'{}')||{}}catch(_){}
+  const settings=payApi.clean(saved);
+  let gross=0,net=0,weeksCounted=0;
+  Object.values(weeksMap||{}).forEach(bucket=>{
+   const list=(Array.isArray(bucket?.entries)?bucket.entries:[]).filter(e=>e&&inTimeframe(e.date,timeframe,now));
+   if(!list.length)return;
+   const est=payApi.estimate(list,settings,breakFor);
+   if(est&&est.gross>0){
+    gross+=est.gross;
+    net+=est.net;
+    weeksCounted++;
+   }
+  });
+  return {gross:Math.round(gross*100)/100,net:Math.round(net*100)/100,weeksCounted};
  }
 
  const api={
   MILESTONES,
   computeStats,
+  entryTravelSplit,
   evaluateMilestones,
+  computePeriodPay,
   driverRank,
   ukTaxYearBounds,
   formatHours,
@@ -254,6 +359,7 @@
  // ---------- UI ----------
  const $=id=>document.getElementById(id);
  let activeTimeframe='all';
+ let lastRenderState=null;
 
  function esc(s){
   return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -288,6 +394,10 @@
   }catch(_){return iso}
  }
 
+ function formatGBP(n){
+  return '£'+Math.round(Number(n)||0).toLocaleString('en-GB');
+ }
+
  function checkNewUnlocks(badges){
   const user=currentUser();
   if(!user)return;
@@ -296,7 +406,6 @@
   try{
    const prevRaw=localStorage.getItem(key);
    if(prevRaw==null){
-    // First run: seed already-earned badges silently so we don't spam toasts on initial load.
     localStorage.setItem(key,JSON.stringify(unlockedIds));
     return;
    }
@@ -312,37 +421,255 @@
   }catch(_){}
  }
 
+ function buildWeeklyChartSvg(series){
+  if(!series||!series.length){
+   return '<div class="ms-chart-empty">Log a few weeks to see your weekly hours chart.</div>';
+  }
+  const w=360,h=140,padL=10,padR=28,padT=20,padB=24;
+  const plotW=w-padL-padR,plotH=h-padT-padB;
+  const maxVal=Math.max(45,...series.map(d=>d.paidHours));
+  const step=plotW/series.length;
+  const barW=Math.min(26,Math.max(10,step*0.62));
+  const yFor=v=>padT+plotH-(v/maxVal)*plotH;
+  const y40=yFor(40);
+
+  const bars=series.map((d,i)=>{
+   const x=padL+i*step+(step-barW)/2;
+   const y=yFor(d.paidHours);
+   const bh=Math.max(2,padT+plotH-y);
+   const opacity=d.paidHours>=40?'1':'0.62';
+   return `<g>
+    <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="var(--accent)" opacity="${opacity}"></rect>
+    <text x="${(x+barW/2).toFixed(1)}" y="${Math.max(11,y-4).toFixed(1)}" text-anchor="middle" font-size="9" fill="var(--text)" font-family="var(--mono, monospace)">${d.paidHours}</text>
+    <text x="${(x+barW/2).toFixed(1)}" y="${(h-6).toFixed(1)}" text-anchor="middle" font-size="8.5" fill="var(--subtext)">${esc(d.label)}</text>
+   </g>`;
+  }).join('');
+
+  return `<svg class="ms-chart-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Weekly paid hours bar chart">
+   <line x1="${padL}" y1="${y40.toFixed(1)}" x2="${w-padR}" y2="${y40.toFixed(1)}" stroke="var(--subtext)" stroke-dasharray="3 3" stroke-width="1" opacity="0.55"></line>
+   <text x="${w-padR+4}" y="${(y40+3).toFixed(1)}" font-size="8.5" fill="var(--subtext)" font-family="var(--mono, monospace)">40h</text>
+   ${bars}
+  </svg>`;
+ }
+
+ // Render a crisp 1080x1350 PNG stats card and share/download it.
+ async function shareStatsCard(){
+  if(!lastRenderState)return;
+  const {user,rank,timeframeLabel,periodStats,allStats,badges,payInfo}=lastRenderState;
+  const canvas=document.createElement('canvas');
+  canvas.width=1080;
+  canvas.height=1350;
+  const ctx=canvas.getContext('2d');
+  if(!ctx)return;
+
+  // Background
+  const bg=ctx.createLinearGradient(0,0,1080,1350);
+  bg.addColorStop(0,'#0c111d');
+  bg.addColorStop(1,'#141b2d');
+  ctx.fillStyle=bg;
+  ctx.fillRect(0,0,1080,1350);
+
+  // Subtle ambient glow
+  const glow=ctx.createRadialGradient(860,180,40,860,180,520);
+  glow.addColorStop(0,'rgba(112,227,157,0.22)');
+  glow.addColorStop(1,'rgba(112,227,157,0)');
+  ctx.fillStyle=glow;
+  ctx.fillRect(0,0,1080,1350);
+
+  function roundRect(x,y,w,h,r){
+   ctx.beginPath();
+   ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);
+   ctx.closePath();
+  }
+
+  // Top label
+  ctx.fillStyle='#70e39d';
+  ctx.font='700 28px system-ui, -apple-system, sans-serif';
+  ctx.fillText('M D SMITHS · DRIVER STATS',64,92);
+  ctx.fillStyle='#94a3b8';
+  ctx.font='600 24px system-ui, -apple-system, sans-serif';
+  ctx.textAlign='right';
+  ctx.fillText(timeframeLabel.toUpperCase(),1016,92);
+  ctx.textAlign='left';
+
+  // Avatar circle
+  const avX=134,avY=215,avR=70;
+  let drewAvatar=false;
+  try{
+   if(typeof root.MDSDriverAvatar==='function'){
+    const el=root.MDSDriverAvatar(user);
+    if(el&&el.tagName==='IMG'&&el.src){
+     const img=await new Promise((res,rej)=>{
+      const im=new Image();im.crossOrigin='anonymous';
+      im.onload=()=>res(im);im.onerror=rej;im.src=el.src;
+     });
+     ctx.save();
+     ctx.beginPath();ctx.arc(avX,avY,avR,0,Math.PI*2);ctx.clip();
+     ctx.drawImage(img,avX-avR,avY-avR,avR*2,avR*2);
+     ctx.restore();
+     drewAvatar=true;
+    }
+   }
+  }catch(_){}
+  if(!drewAvatar){
+   ctx.fillStyle='#1e293b';
+   ctx.beginPath();ctx.arc(avX,avY,avR,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#70e39d';
+   ctx.font='700 46px system-ui, -apple-system, sans-serif';
+   ctx.textAlign='center';
+   const inits=user.split(/\s+/).map(p=>p[0]||'').join('').slice(0,2).toUpperCase()||'MD';
+   ctx.fillText(inits,avX,avY+16);
+   ctx.textAlign='left';
+  }
+  ctx.strokeStyle='#70e39d';
+  ctx.lineWidth=4;
+  ctx.beginPath();ctx.arc(avX,avY,avR,0,Math.PI*2);ctx.stroke();
+
+  // Driver name & rank
+  const unlocked=badges.filter(b=>b.unlocked);
+  ctx.fillStyle='#f8fafc';
+  ctx.font='800 54px system-ui, -apple-system, sans-serif';
+  ctx.fillText(user,234,205);
+  ctx.fillStyle='#70e39d';
+  ctx.font='700 30px system-ui, -apple-system, sans-serif';
+  ctx.fillText(`Rank: ${rank}  ·  ${unlocked.length}/${badges.length} Badges`,234,254);
+
+  // 4 Stat cards (2x2)
+  const statTiles=[
+   ['PAID HOURS',`${formatHours(periodStats.paidMins)}h`,`${formatHours(periodStats.weekendMins)}h weekend`],
+   ['SHIFTS LOGGED',String(periodStats.shiftCount),`${periodStats.uniqueJobs} unique jobs`],
+   ['NIGHTS AWAY',String(periodStats.nightsAway),`${periodStats.holidayDays} holiday days`],
+   payInfo&&payInfo.gross>0
+    ?['EST. GROSS',formatGBP(payInfo.gross),`~${formatGBP(payInfo.net)} take-home`]
+    :['BEST STREAK',`${allStats.bestStreak} wks`,`Current: ${allStats.currentStreak}w`]
+  ];
+  statTiles.forEach(([label,val,sub],i)=>{
+   const col=i%2,row=Math.floor(i/2);
+   const x=64+col*488,y=336+row*218,w=464,h=194;
+   roundRect(x,y,w,h,24);
+   ctx.fillStyle='rgba(255,255,255,0.05)';
+   ctx.fill();
+   ctx.strokeStyle='rgba(255,255,255,0.12)';
+   ctx.lineWidth=2;
+   ctx.stroke();
+   ctx.fillStyle='#94a3b8';
+   ctx.font='700 22px system-ui, -apple-system, sans-serif';
+   ctx.fillText(label,x+32,y+52);
+   ctx.fillStyle='#f8fafc';
+   ctx.font='800 62px monospace';
+   ctx.fillText(val,x+32,y+128);
+   ctx.fillStyle='#70e39d';
+   ctx.font='600 22px system-ui, -apple-system, sans-serif';
+   ctx.fillText(sub,x+32,y+166);
+  });
+
+  // Records & Travel Split box
+  roundRect(64,790,952,226,24);
+  ctx.fillStyle='rgba(255,255,255,0.04)';
+  ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,0.1)';
+  ctx.stroke();
+  ctx.fillStyle='#70e39d';
+  ctx.font='700 24px system-ui, -apple-system, sans-serif';
+  ctx.fillText('HIGHLIGHTS',96,842);
+
+  const splitTot=periodStats.totalOnSiteMins+periodStats.totalTravelMins;
+  const onSitePct=splitTot?Math.round((periodStats.totalOnSiteMins/splitTot)*100):0;
+  const travelPct=splitTot?100-onSitePct:0;
+  const recLines=[
+   `Most-driven van: ${periodStats.topReg?`${periodStats.topReg.reg} (${periodStats.topReg.count} shifts)`:'—'}`,
+   `Longest shift: ${periodStats.longestShift?formatShiftDuration(periodStats.longestShift.mins):'—'}  ·  Earliest start: ${periodStats.earliestStart?periodStats.earliestStart.time:'—'}`,
+   `On-site vs Travel: ${splitTot?`${formatHours(periodStats.totalOnSiteMins)}h (${onSitePct}%) on-site · ${formatHours(periodStats.totalTravelMins)}h (${travelPct}%) travel`:'—'}`
+  ];
+  ctx.fillStyle='#e2e8f0';
+  ctx.font='600 25px system-ui, -apple-system, sans-serif';
+  recLines.forEach((line,idx)=>ctx.fillText(line,96,894+idx*42));
+
+  // Unlocked badges showcase
+  roundRect(64,1046,952,216,24);
+  ctx.fillStyle='rgba(112,227,157,0.07)';
+  ctx.fill();
+  ctx.strokeStyle='rgba(112,227,157,0.28)';
+  ctx.stroke();
+  ctx.fillStyle='#70e39d';
+  ctx.font='700 24px system-ui, -apple-system, sans-serif';
+  ctx.fillText(`UNLOCKED BADGES (${unlocked.length}/${badges.length})`,96,1098);
+  ctx.font='44px system-ui, -apple-system, sans-serif';
+  const icons=unlocked.length?unlocked.map(b=>b.icon).join('  '):'Log shifts to unlock your first badge!';
+  ctx.fillStyle='#f8fafc';
+  if(!unlocked.length)ctx.font='600 26px system-ui, -apple-system, sans-serif';
+  ctx.fillText(icons,96,1176);
+
+  ctx.fillStyle='#64748b';
+  ctx.font='600 22px system-ui, -apple-system, sans-serif';
+  ctx.fillText('MDS Timesheet App',64,1310);
+
+  const blob=await new Promise(res=>canvas.toBlob(res,'image/png'));
+  if(!blob)return;
+  const filename=`mds-stats-${user.toLowerCase().replace(/\s+/g,'-')}.png`;
+  const file=new File([blob],filename,{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+   try{
+    await navigator.share({files:[file],title:`${user} — MDS Driver Stats`});
+    return;
+   }catch(e){
+    if(e&&e.name==='AbortError')return;
+   }
+  }
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+  if(typeof root.showToast==='function')root.showToast('Stats card saved as PNG');
+ }
+
  function render(){
   const panel=$('section-milestones');
   if(!panel)return;
   const user=currentUser()||'Driver';
   const weeksMap=readWeeksMap();
   const breakFn=typeof root.calcBreakMins==='function'?root.calcBreakMins:defaultBreakFor;
-  const allStats=computeStats(weeksMap,{timeframe:'all',breakFor:breakFn});
-  const periodStats=activeTimeframe==='all'?allStats:computeStats(weeksMap,{timeframe:activeTimeframe,breakFor:breakFn});
+  const now=new Date();
+  const allStats=computeStats(weeksMap,{timeframe:'all',breakFor:breakFn,now});
+  const periodStats=activeTimeframe==='all'?allStats:computeStats(weeksMap,{timeframe:activeTimeframe,breakFor:breakFn,now});
   const badges=evaluateMilestones(allStats);
   checkNewUnlocks(badges);
+
+  const payInfo=computePeriodPay(weeksMap,activeTimeframe,user,root.MDSPay,breakFn,now);
 
   const unlockedCount=badges.filter(b=>b.unlocked).length;
   const totalBadges=badges.length;
   const overallPct=Math.round((unlockedCount/totalBadges)*100);
   const rank=driverRank(unlockedCount);
-  const ty=ukTaxYearBounds(new Date());
+  const ty=ukTaxYearBounds(now);
 
   const filters=[
    ['all','All Time'],
    ['taxYear',`Tax Year ${ty.label}`],
-   ['year',String(new Date().getFullYear())],
+   ['year',String(now.getFullYear())],
    ['month','This Month']
   ];
+  const timeframeLabel=(filters.find(([id])=>id===activeTimeframe)||filters[0])[1];
 
+  lastRenderState={user,rank,timeframeLabel,periodStats,allStats,badges,payInfo};
+
+  // Sort: unlocked first, then normal in-progress by %, then locked secret badges at the end
   const sortedBadges=[...badges].sort((a,b)=>{
    if(a.unlocked!==b.unlocked)return a.unlocked?-1:1;
+   const aHidden=a.secret&&!a.unlocked,bHidden=b.secret&&!b.unlocked;
+   if(aHidden!==bHidden)return aHidden?1:-1;
    return b.pct-a.pct;
   });
 
+  const splitTotal=periodStats.totalOnSiteMins+periodStats.totalTravelMins;
+  const onSitePct=splitTotal?Math.round((periodStats.totalOnSiteMins/splitTotal)*100):0;
+  const travelPct=splitTotal?100-onSitePct:0;
+
   const longestText=periodStats.longestShift
    ?`${formatShiftDuration(periodStats.longestShift.mins)} (${formatShortDate(periodStats.longestShift.date)})`
+   :'—';
+  const longestTravelText=periodStats.longestTravelDay
+   ?`${formatShiftDuration(periodStats.longestTravelDay.mins)} (${formatShortDate(periodStats.longestTravelDay.date)})`
    :'—';
   const topVanText=periodStats.topReg
    ?`${periodStats.topReg.reg} (${periodStats.topReg.count} shift${periodStats.topReg.count===1?'':'s'})`
@@ -354,12 +681,24 @@
    ?`${allStats.bestStreak} wk${allStats.bestStreak===1?'':'s'} (current: ${allStats.currentStreak})`
    :'—';
 
+  const payCardHtml=payInfo
+   ?`<div class="card ms-stat-card ms-stat-pay">
+      <span class="ms-stat-label">Est. gross (${esc(timeframeLabel)})</span>
+      <strong class="ms-stat-value">${formatGBP(payInfo.gross)}</strong>
+      <span class="ms-stat-sub">~${formatGBP(payInfo.net)} take-home</span>
+     </div>`
+   :'';
+
   panel.innerHTML=
    `<div class="ms-head">
      <div>
       <h2>Milestones &amp; Stats</h2>
-      <p>Your personal hours, streaks, records, and driver badges across saved weeks.</p>
+      <p>Your hours, travel split, weekly trends, records, and driver badges.</p>
      </div>
+     <button type="button" class="ms-share-btn" id="ms-share-card-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+      <span>Share Card</span>
+     </button>
     </div>
 
     <div class="card ms-banner">
@@ -410,11 +749,33 @@
       <strong class="ms-stat-value">${periodStats.uniqueVans}</strong>
       <span class="ms-stat-sub">Unique regs</span>
      </div>
+     ${payCardHtml}
+    </div>
+
+    <div class="ms-visual-grid">
+     <div class="card ms-visual-card">
+      <h3>On-Site vs. Travel Time</h3>
+      ${splitTotal
+       ?`<div class="ms-split-bar" aria-label="${onSitePct}% on-site, ${travelPct}% travel">
+          <div class="ms-split-onsite" style="width:${onSitePct}%"></div>
+          <div class="ms-split-travel" style="width:${travelPct}%"></div>
+         </div>
+         <div class="ms-split-legend">
+          <span class="ms-split-item"><span class="ms-dot ms-dot--onsite"></span>On-site <strong>${formatHours(periodStats.totalOnSiteMins)}h (${onSitePct}%)</strong></span>
+          <span class="ms-split-item"><span class="ms-dot ms-dot--travel"></span>Travel <strong>${formatHours(periodStats.totalTravelMins)}h (${travelPct}%)</strong></span>
+         </div>`
+       :'<div class="ms-chart-empty">Log all 4 shift times to see your travel vs. on-site split.</div>'}
+     </div>
+     <div class="card ms-visual-card">
+      <h3>Weekly Hours (Last ${periodStats.weeklySeries.length||10} Weeks)</h3>
+      <div class="ms-chart-wrap">${buildWeeklyChartSvg(periodStats.weeklySeries)}</div>
+     </div>
     </div>
 
     <div class="card ms-records">
      <h3>Personal Records</h3>
      <div class="ms-rec-row"><span>Longest shift</span><strong>${esc(longestText)}</strong></div>
+     <div class="ms-rec-row"><span>Longest travel day</span><strong>${esc(longestTravelText)}</strong></div>
      <div class="ms-rec-row"><span>Most-driven van</span><strong>${esc(topVanText)}</strong></div>
      <div class="ms-rec-row"><span>Earliest start</span><strong>${esc(earliestText)}</strong></div>
      <div class="ms-rec-row"><span>Best weekly streak</span><strong>${esc(streakText)}</strong></div>
@@ -422,22 +783,29 @@
 
     <h3 class="ms-section-title">All-Time Milestones</h3>
     <div class="ms-badges-grid">
-     ${sortedBadges.map(b=>`
-      <div class="card ms-badge-card ${b.unlocked?'is-unlocked':'is-locked'}">
+     ${sortedBadges.map(b=>{
+      const hidden=b.secret&&!b.unlocked;
+      const icon=hidden?'🔒':b.icon;
+      const title=hidden?'Secret Milestone':b.title;
+      const desc=hidden?'Keep logging shifts to discover this hidden badge.':b.desc;
+      const metaLeft=hidden?'???':`${b.current} / ${b.target} ${b.unit}`;
+      const metaRight=b.unlocked?'Unlocked ✓':(hidden?'Hidden':b.pct+'%');
+      const barPct=hidden?0:b.pct;
+      return `<div class="card ms-badge-card ${b.unlocked?'is-unlocked':'is-locked'}${hidden?' is-secret':''}">
        <div class="ms-badge-top">
-        <div class="ms-badge-icon" aria-hidden="true">${b.icon}</div>
+        <div class="ms-badge-icon" aria-hidden="true">${icon}</div>
         <div>
-         <div class="ms-badge-title">${esc(b.title)}</div>
-         <div class="ms-badge-desc">${esc(b.desc)}</div>
+         <div class="ms-badge-title">${esc(title)}${b.secret&&b.unlocked?'<span class="ms-secret-tag">Secret</span>':''}</div>
+         <div class="ms-badge-desc">${esc(desc)}</div>
         </div>
        </div>
        <div class="ms-badge-meta">
-        <span>${b.current} / ${b.target} ${esc(b.unit)}</span>
-        <span class="ms-badge-status">${b.unlocked?'Unlocked ✓':b.pct+'%'}</span>
+        <span>${esc(metaLeft)}</span>
+        <span class="ms-badge-status">${esc(metaRight)}</span>
        </div>
-       <div class="ms-badge-bar"><span style="width:${b.pct}%"></span></div>
-      </div>
-     `).join('')}
+       <div class="ms-badge-bar"><span style="width:${barPct}%"></span></div>
+      </div>`;
+     }).join('')}
     </div>`;
 
   panel.querySelectorAll('[data-ms-tf]').forEach(btn=>{
@@ -446,6 +814,15 @@
     render();
    });
   });
+
+  const shareBtn=$('ms-share-card-btn');
+  if(shareBtn){
+   shareBtn.addEventListener('click',()=>{
+    shareStatsCard().catch(()=>{
+     if(typeof root.showToast==='function')root.showToast('Could not generate stats card.');
+    });
+   });
+  }
  }
 
  api.refresh=render;
@@ -488,7 +865,6 @@
     if(signedIn()){
      if($('sectionSelect').value==='milestones')root.switchSection('milestones');
      else{
-      // Silently seed/check unlocks for this driver on login
       const weeksMap=readWeeksMap();
       checkNewUnlocks(evaluateMilestones(computeStats(weeksMap,{timeframe:'all'})));
      }
@@ -496,7 +872,6 @@
    };
   }
 
-  // Re-check unlocks whenever localStorage changes or entries are saved
   document.addEventListener('click',e=>{
    const id=e.target&&e.target.id;
    if(id==='addBtn'||id==='saveEditBtn'){
