@@ -889,25 +889,6 @@
     <div class="ms-tracker-grid">
      <div class="card ms-tracker-card">
       <div class="ms-tracker-head">
-       <h3>Holiday Allowance (${esc(ty.label)})</h3>
-       <button type="button" class="ms-edit-btn" id="ms-hol-edit-btn">${editingHoliday?'Close':'Edit'}</button>
-      </div>
-      <div class="ms-tracker-nums">
-       <strong class="ms-tracker-big">${holRemaining} left</strong>
-       <span class="ms-tracker-sub">${holUsed} / ${holAllowance} days used</span>
-      </div>
-      <div class="ms-progress-track" role="progressbar" aria-valuenow="${holPct}" aria-valuemin="0" aria-valuemax="100">
-       <div class="ms-progress-fill ${holBarClass}" style="width:${holPct}%"></div>
-      </div>
-      ${editingHoliday?`<div class="ms-inline-form">
-       <label for="ms-hol-input" class="ms-tracker-sub">Days/yr:</label>
-       <input type="number" id="ms-hol-input" min="1" max="60" step="0.5" value="${holAllowance}">
-       <button type="button" class="ms-save-btn" id="ms-hol-save-btn">Save</button>
-      </div>`:''}
-     </div>
-
-     <div class="card ms-tracker-card">
-      <div class="ms-tracker-head">
        <h3>Personal Goal</h3>
        <button type="button" class="ms-edit-btn" id="ms-goal-edit-btn">${editingGoal?'Close':'Edit'}</button>
       </div>
@@ -1011,22 +992,6 @@
    });
   }
 
-  const holEditBtn=$('ms-hol-edit-btn');
-  if(holEditBtn){
-   holEditBtn.addEventListener('click',()=>{editingHoliday=!editingHoliday;render()});
-  }
-  const holSaveBtn=$('ms-hol-save-btn');
-  if(holSaveBtn){
-   holSaveBtn.addEventListener('click',()=>{
-    const val=Number($('ms-hol-input')?.value);
-    if(Number.isFinite(val)&&val>=1&&val<=60){
-     writePrefs({...prefs,holidayAllowance:val});
-     editingHoliday=false;
-     render();
-    }
-   });
-  }
-
   const goalEditBtn=$('ms-goal-edit-btn');
   if(goalEditBtn){
    goalEditBtn.addEventListener('click',()=>{editingGoal=!editingGoal;render()});
@@ -1056,7 +1021,64 @@
   }
  }
 
- api.refresh=render;
+ function renderHolidayTracker(){
+  const sec=$('section-holiday');
+  if(!sec)return;
+  let card=$('ms-holiday-tracker');
+  if(!card){
+   card=document.createElement('div');
+   card.className='card';
+   card.id='ms-holiday-tracker';
+   sec.prepend(card);
+  }
+  const weeksMap=readWeeksMap();
+  const breakFn=typeof root.calcBreakMins==='function'?root.calcBreakMins:defaultBreakFor;
+  const now=new Date();
+  const ty=ukTaxYearBounds(now);
+  const taxYearStats=computeStats(weeksMap,{timeframe:'taxYear',breakFor:breakFn,now});
+  const prefs=readPrefs();
+  const holAllowance=prefs.holidayAllowance;
+  const holUsed=taxYearStats.holidayDays;
+  const holRemaining=Math.max(0,holAllowance-holUsed);
+  const holPct=Math.min(100,Math.round((holUsed/holAllowance)*100));
+  const holBarClass=holPct>=90?'is-warn':'';
+
+  card.innerHTML=
+   `<div class="ms-tracker-head">
+     <h3>Holiday Allowance (${esc(ty.label)})</h3>
+     <button type="button" class="ms-edit-btn" id="ms-hol-edit-btn">${editingHoliday?'Close':'Edit'}</button>
+    </div>
+    <div class="ms-tracker-nums">
+     <strong class="ms-tracker-big">${holRemaining} left</strong>
+     <span class="ms-tracker-sub">${holUsed} / ${holAllowance} days used</span>
+    </div>
+    <div class="ms-progress-track" role="progressbar" aria-valuenow="${holPct}" aria-valuemin="0" aria-valuemax="100">
+     <div class="ms-progress-fill ${holBarClass}" style="width:${holPct}%"></div>
+    </div>
+    ${editingHoliday?`<div class="ms-inline-form">
+     <label for="ms-hol-input" class="ms-tracker-sub">Days/yr:</label>
+     <input type="number" id="ms-hol-input" min="1" max="60" step="0.5" value="${holAllowance}">
+     <button type="button" class="ms-save-btn" id="ms-hol-save-btn">Save</button>
+    </div>`:''}`;
+
+  const holEditBtn=$('ms-hol-edit-btn');
+  if(holEditBtn){
+   holEditBtn.addEventListener('click',()=>{editingHoliday=!editingHoliday;renderHolidayTracker()});
+  }
+  const holSaveBtn=$('ms-hol-save-btn');
+  if(holSaveBtn){
+   holSaveBtn.addEventListener('click',()=>{
+    const val=Number($('ms-hol-input')?.value);
+    if(Number.isFinite(val)&&val>=1&&val<=60){
+     writePrefs({...prefs,holidayAllowance:val});
+     editingHoliday=false;
+     renderHolidayTracker();
+    }
+   });
+  }
+ }
+
+ api.refresh=()=>{render();renderHolidayTracker()};
 
  function boot(){
   if(!$('sectionSelect')||typeof root.switchSection!=='function'||$('section-milestones'))return;
@@ -1071,6 +1093,8 @@
   const anchor=$('section-tools')||$('section-expenses')||$('section-holiday');
   if(anchor)anchor.after(panel);else document.body.append(panel);
 
+  renderHolidayTracker();
+
   const originalSwitch=root.switchSection;
   root.switchSection=function(section){
    originalSwitch(section);
@@ -1078,6 +1102,8 @@
    if(section==='milestones'){
     render();
     scrollTo(0,0);
+   }else if(section==='holiday'){
+    renderHolidayTracker();
    }
   };
 
@@ -1094,6 +1120,7 @@
    root.doLogin=function(){
     originalLogin();
     if(signedIn()){
+     renderHolidayTracker();
      if($('sectionSelect').value==='milestones')root.switchSection('milestones');
      else{
       const weeksMap=readWeeksMap();
@@ -1109,6 +1136,7 @@
     setTimeout(()=>{
      const weeksMap=readWeeksMap();
      checkNewUnlocks(evaluateMilestones(computeStats(weeksMap,{timeframe:'all'})));
+     renderHolidayTracker();
      if(!panel.hidden)render();
     },120);
    }
