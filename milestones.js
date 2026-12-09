@@ -131,7 +131,7 @@
     const startM=hmToMins(e.startTime);
     const endM=hmToMins(e.endTime);
     if(startM!=null){
-     if(startM<360)earlyStarts++; // Before 06:00
+     if(startM<=270)earlyStarts++; // 04:30 or earlier
      if(!earliestStart||startM<earliestStart.mins){
       earliestStart={mins:startM,time:e.startTime,date};
      }
@@ -201,7 +201,7 @@
   {id:'hours-1000',icon:'👑',title:'1,000-Hour Legend',desc:'Clock 1,000 paid hours.',target:1000,value:s=>Math.floor(s.paidHours),unit:'hrs'},
   {id:'weekend-warrior',icon:'🛠️',title:'Weekend Warrior',desc:'Complete 5 Saturday or Sunday shifts.',target:5,value:s=>s.weekendShifts,unit:'shifts'},
   {id:'night-owl',icon:'🌙',title:'Night Away Regular',desc:'Log 10 nights away.',target:10,value:s=>s.nightsAway,unit:'nights'},
-  {id:'early-bird',icon:'🌅',title:'Early Riser',desc:'Start work before 06:00 on 5 shifts.',target:5,value:s=>s.earlyStarts,unit:'starts'},
+  {id:'early-bird',icon:'🌅',title:'Early Riser',desc:'Start work at or before 04:30 on 5 shifts.',target:5,value:s=>s.earlyStarts,unit:'starts'},
   {id:'long-haul',icon:'💪',title:'Long Haul',desc:'Complete a shift of 12 hours or more.',target:12,value:s=>s.longestShift?Math.floor(s.longestShift.mins/60):0,unit:'hrs'},
   {id:'fleet-explorer',icon:'🚐',title:'Fleet Explorer',desc:'Drive 3 different company vans.',target:3,value:s=>s.uniqueVans,unit:'vans'},
   {id:'streak-4',icon:'📆',title:'Month of Mondays',desc:'Log timesheets 4 weeks in a row.',target:4,value:s=>s.bestStreak,unit:'wks'},

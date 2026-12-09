@@ -6,8 +6,8 @@ const ms = require('../milestones.js');
 const weeks = {
   '2026-04-12': {
     entries: [
-      { id: '1', date: '2026-04-06', jobNumber: '1001', vehicleReg: 'AB21 XYZ', startTime: '05:30', endTime: '17:30', food: true }, // 12h raw -> 11h paid (60m break), early, night away
-      { id: '2', date: '2026-04-07', jobNumber: '1001', vehicleReg: 'AB21 XYZ', startTime: '07:00', endTime: '15:00' }, // 8h raw -> 7.5h paid
+      { id: '1', date: '2026-04-06', jobNumber: '1001', vehicleReg: 'AB21 XYZ', startTime: '04:30', endTime: '16:30', food: true }, // 12h raw -> 11h paid (60m break), early (<=04:30), night away
+      { id: '2', date: '2026-04-07', jobNumber: '1001', vehicleReg: 'AB21 XYZ', startTime: '05:30', endTime: '13:30' }, // 8h raw -> 7.5h paid (after 04:30, should not count as early)
       { id: '3', date: '2026-04-08', jobNumber: '1002', vehicleReg: 'CD22 JKL', startTime: '07:00', endTime: '15:00' }, // 8h raw -> 7.5h paid
       { id: '4', date: '2026-04-09', jobNumber: '1003', vehicleReg: 'EF23 MNO', startTime: '07:00', endTime: '15:00' }, // 8h raw -> 7.5h paid
       { id: '5', date: '2026-04-10', jobNumber: '1004', vehicleReg: 'AB21 XYZ', startTime: '07:00', endTime: '15:00' }, // 8h raw -> 7.5h paid
@@ -43,8 +43,8 @@ assert.strictEqual(all.uniqueVans, 3, 'Should count 3 unique vans');
 assert.strictEqual(all.topReg.reg, 'AB21 XYZ', 'Top van should be AB21 XYZ');
 assert.strictEqual(all.topReg.count, 7, 'Top van count should be 7');
 assert.strictEqual(all.uniqueJobs, 8, 'Should count 8 unique job numbers');
-assert.strictEqual(all.earlyStarts, 1, 'Should count 1 early start before 06:00');
-assert.strictEqual(all.earliestStart.time, '05:30', 'Earliest start should be 05:30');
+assert.strictEqual(all.earlyStarts, 1, 'Should count 1 early start at or before 04:30');
+assert.strictEqual(all.earliestStart.time, '04:30', 'Earliest start should be 04:30');
 assert.strictEqual(all.longestShift.mins, 720, 'Longest shift should be 12h (720 mins)');
 assert.strictEqual(all.maxShiftsInWeek, 6, 'Max shifts in a week should be 6');
 assert.strictEqual(all.weeksLogged, 4, 'Should count 4 weeks logged');
