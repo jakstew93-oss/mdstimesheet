@@ -665,13 +665,15 @@
  let editingGoal=false;
 
  function readPrefs(){
-  const defaults={holidayAllowance:28,goalType:'weeklyHours',goalTarget:45};
+  const defaults={holidayAllowance:28,holidayAdjustment:0,bookedHolidays:[],goalType:'weeklyHours',goalTarget:45};
   try{
    const raw=localStorage.getItem(PREFS_PREFIX+empSuffix());
    if(!raw)return defaults;
    const p=JSON.parse(raw)||{};
    return {
     holidayAllowance:Math.max(1,Number(p.holidayAllowance)||28),
+    holidayAdjustment:Number.isFinite(Number(p.holidayAdjustment))?Number(p.holidayAdjustment):0,
+    bookedHolidays:Array.isArray(p.bookedHolidays)?p.bookedHolidays.filter(h=>h&&h.from&&h.to):[],
     goalType:['weeklyHours','taxYearTakeHome','paidHours'].includes(p.goalType)?p.goalType:'weeklyHours',
     goalTarget:Math.max(1,Number(p.goalTarget)||45)
    };
@@ -680,6 +682,52 @@
 
  function writePrefs(next){
   try{localStorage.setItem(PREFS_PREFIX+empSuffix(),JSON.stringify(next))}catch(_){}
+ }
+
+ function expandWorkingDays(fromIso,toIso){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(fromIso||'')||!/^\d{4}-\d{2}-\d{2}$/.test(toIso||'')||fromIso>toIso)return [];
+  const out=[];
+  const cur=new Date(fromIso+'T12:00:00');
+  const end=new Date(toIso+'T12:00:00');
+  let guard=0;
+  while(cur<=end&&guard<366){
+   const dow=cur.getDay();
+   if(dow!==0&&dow!==6){
+    const iso=cur.getFullYear()+'-'+String(cur.getMonth()+1).padStart(2,'0')+'-'+String(cur.getDate()).padStart(2,'0');
+    out.push(iso);
+   }
+   cur.setDate(cur.getDate()+1);
+   guard++;
+  }
+  return out;
+ }
+
+ function computeHolidayBalance(weeksMap,prefs,now){
+  const ty=ukTaxYearBounds(now);
+  const autoDates=new Set();
+  // Timesheet days marked as Holiday in current UK tax year
+  Object.values(weeksMap||{}).forEach(bucket=>{
+   (Array.isArray(bucket?.entries)?bucket.entries:[]).forEach(e=>{
+    if(e&&e.hol&&e.date&&e.date>=ty.start&&e.date<=ty.end){
+     autoDates.add(e.date);
+    }
+   });
+  });
+  // Holiday Form booked ranges in current UK tax year (deduplicated against timesheet dates)
+  const activeBooked=[];
+  (prefs.bookedHolidays||[]).forEach(h=>{
+   const daysInTy=expandWorkingDays(h.from,h.to).filter(d=>d>=ty.start&&d<=ty.end);
+   if(daysInTy.length){
+    daysInTy.forEach(d=>autoDates.add(d));
+    activeBooked.push({...h,tyDays:daysInTy.length});
+   }
+  });
+  const autoUsed=autoDates.size;
+  const used=Math.max(0,Math.round((autoUsed+(Number(prefs.holidayAdjustment)||0))*10)/10);
+  const allowance=Math.max(1,Number(prefs.holidayAllowance)||28);
+  const remaining=Math.max(0,Math.round((allowance-used)*10)/10);
+  const pct=Math.min(100,Math.round((used/allowance)*100));
+  return {ty,allowance,autoUsed,used,remaining,pct,activeBooked};
  }
 
  function buildDayOfWeekChartSvg(dowStats,busiestDay){
@@ -1032,32 +1080,52 @@
    sec.prepend(card);
   }
   const weeksMap=readWeeksMap();
-  const breakFn=typeof root.calcBreakMins==='function'?root.calcBreakMins:defaultBreakFor;
   const now=new Date();
-  const ty=ukTaxYearBounds(now);
-  const taxYearStats=computeStats(weeksMap,{timeframe:'taxYear',breakFor:breakFn,now});
   const prefs=readPrefs();
-  const holAllowance=prefs.holidayAllowance;
-  const holUsed=taxYearStats.holidayDays;
-  const holRemaining=Math.max(0,holAllowance-holUsed);
-  const holPct=Math.min(100,Math.round((holUsed/holAllowance)*100));
-  const holBarClass=holPct>=90?'is-warn':'';
+  const bal=computeHolidayBalance(weeksMap,prefs,now);
+  const holBarClass=bal.pct>=90?'is-warn':'';
+
+  // Live preview of dates currently typed in the Holiday Form
+  const formFrom=$('holidayFrom')?.value||'';
+  const formTo=$('holidayTo')?.value||'';
+  const pendingDays=expandWorkingDays(formFrom,formTo).length;
+  const previewHtml=pendingDays>0
+   ?`<div class="ms-hol-preview">This request: ${pendingDays} working day${pendingDays===1?'':'s'} &rarr; ${Math.max(0,Math.round((bal.remaining-pendingDays)*10)/10)} left after</div>`
+   :'';
+
+  const bookedHtml=bal.activeBooked.length
+   ?`<div class="ms-hol-list">${bal.activeBooked.map(h=>`<span class="ms-hol-chip">${esc(formatShortDate(h.from))}–${esc(formatShortDate(h.to))} (${h.tyDays}d)<button type="button" class="ms-hol-del" data-hol-del="${esc(h.id)}" aria-label="Remove booked holiday">&times;</button></span>`).join('')}</div>`
+   :'';
 
   card.innerHTML=
    `<div class="ms-tracker-head">
-     <h3>Holiday Allowance (${esc(ty.label)})</h3>
+     <h3>Holiday Allowance (${esc(bal.ty.label)})</h3>
      <button type="button" class="ms-edit-btn" id="ms-hol-edit-btn">${editingHoliday?'Close':'Edit'}</button>
     </div>
     <div class="ms-tracker-nums">
-     <strong class="ms-tracker-big">${holRemaining} left</strong>
-     <span class="ms-tracker-sub">${holUsed} / ${holAllowance} days used</span>
+     <strong class="ms-tracker-big">${bal.remaining} left</strong>
+     <span class="ms-tracker-sub">${bal.used} / ${bal.allowance} days used</span>
     </div>
-    <div class="ms-progress-track" role="progressbar" aria-valuenow="${holPct}" aria-valuemin="0" aria-valuemax="100">
-     <div class="ms-progress-fill ${holBarClass}" style="width:${holPct}%"></div>
+    <div class="ms-progress-track" role="progressbar" aria-valuenow="${bal.pct}" aria-valuemin="0" aria-valuemax="100">
+     <div class="ms-progress-fill ${holBarClass}" style="width:${bal.pct}%"></div>
     </div>
+    ${previewHtml}
+    ${bookedHtml}
     ${editingHoliday?`<div class="ms-inline-form">
-     <label for="ms-hol-input" class="ms-tracker-sub">Days/yr:</label>
-     <input type="number" id="ms-hol-input" min="1" max="60" step="0.5" value="${holAllowance}">
+     <div class="ms-hol-fields">
+      <div class="ms-hol-field">
+       <label for="ms-hol-total">Total / yr</label>
+       <input type="number" id="ms-hol-total" min="1" max="60" step="0.5" value="${bal.allowance}">
+      </div>
+      <div class="ms-hol-field">
+       <label for="ms-hol-used">Days used</label>
+       <input type="number" id="ms-hol-used" min="0" max="60" step="0.5" value="${bal.used}">
+      </div>
+      <div class="ms-hol-field">
+       <label for="ms-hol-left">Days left</label>
+       <input type="number" id="ms-hol-left" min="0" max="60" step="0.5" value="${bal.remaining}">
+      </div>
+     </div>
      <button type="button" class="ms-save-btn" id="ms-hol-save-btn">Save</button>
     </div>`:''}`;
 
@@ -1065,17 +1133,55 @@
   if(holEditBtn){
    holEditBtn.addEventListener('click',()=>{editingHoliday=!editingHoliday;renderHolidayTracker()});
   }
+  const totalInp=$('ms-hol-total');
+  const usedInp=$('ms-hol-used');
+  const leftInp=$('ms-hol-left');
+  if(totalInp&&usedInp&&leftInp){
+   totalInp.addEventListener('input',()=>{
+    const t=Number(totalInp.value)||0,u=Number(usedInp.value)||0;
+    leftInp.value=String(Math.max(0,Math.round((t-u)*10)/10));
+   });
+   usedInp.addEventListener('input',()=>{
+    const t=Number(totalInp.value)||0,u=Number(usedInp.value)||0;
+    leftInp.value=String(Math.max(0,Math.round((t-u)*10)/10));
+   });
+   leftInp.addEventListener('input',()=>{
+    const t=Number(totalInp.value)||0,l=Number(leftInp.value)||0;
+    usedInp.value=String(Math.max(0,Math.round((t-l)*10)/10));
+   });
+  }
   const holSaveBtn=$('ms-hol-save-btn');
   if(holSaveBtn){
    holSaveBtn.addEventListener('click',()=>{
-    const val=Number($('ms-hol-input')?.value);
-    if(Number.isFinite(val)&&val>=1&&val<=60){
-     writePrefs({...prefs,holidayAllowance:val});
+    const newAllowance=Number(totalInp?.value);
+    const newUsed=Number(usedInp?.value);
+    if(Number.isFinite(newAllowance)&&newAllowance>=1&&newAllowance<=60&&Number.isFinite(newUsed)&&newUsed>=0){
+     const newAdjustment=Math.round((newUsed-bal.autoUsed)*10)/10;
+     writePrefs({...prefs,holidayAllowance:newAllowance,holidayAdjustment:newAdjustment});
      editingHoliday=false;
      renderHolidayTracker();
     }
    });
   }
+  card.querySelectorAll('[data-hol-del]').forEach(btn=>{
+   btn.addEventListener('click',()=>{
+    const delId=btn.getAttribute('data-hol-del');
+    const nextBooked=(prefs.bookedHolidays||[]).filter(h=>h.id!==delId);
+    writePrefs({...prefs,bookedHolidays:nextBooked});
+    renderHolidayTracker();
+   });
+  });
+ }
+
+ function recordBookedHoliday(from,to){
+  const days=expandWorkingDays(from,to);
+  if(!days.length)return;
+  const prefs=readPrefs();
+  const exists=(prefs.bookedHolidays||[]).some(h=>h.from===from&&h.to===to);
+  if(exists)return;
+  const nextBooked=[...(prefs.bookedHolidays||[]),{id:from+'_'+to+'_'+Date.now(),from,to,days:days.length}];
+  writePrefs({...prefs,bookedHolidays:nextBooked});
+  renderHolidayTracker();
  }
 
  api.refresh=()=>{render();renderHolidayTracker()};
@@ -1094,6 +1200,29 @@
   if(anchor)anchor.after(panel);else document.body.append(panel);
 
   renderHolidayTracker();
+
+  // Live preview when picking holiday dates
+  ['holidayFrom','holidayTo'].forEach(id=>{
+   const el=$(id);
+   if(el){
+    el.addEventListener('input',()=>renderHolidayTracker());
+    el.addEventListener('change',()=>renderHolidayTracker());
+   }
+  });
+
+  // Auto-deduct working days when generating a Holiday Request PDF
+  const originalHolidayPdf=root.generateHolidayPDF;
+  if(typeof originalHolidayPdf==='function'){
+   root.generateHolidayPDF=async function(){
+    const from=$('holidayFrom')?.value||'';
+    const to=$('holidayTo')?.value||'';
+    const res=await originalHolidayPdf.apply(this,arguments);
+    if(from&&to&&from<=to&&expandWorkingDays(from,to).length){
+     recordBookedHoliday(from,to);
+    }
+    return res;
+   };
+  }
 
   const originalSwitch=root.switchSection;
   root.switchSection=function(section){
