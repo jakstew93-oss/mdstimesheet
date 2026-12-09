@@ -207,11 +207,16 @@
   let paidMins=0,weekdayMins=0,weekendMins=0,nightsAway=0,holidayDays=0;
   let maxJobsInDay=0;
   let longestTravelDay=null;
+  const dowTotals=Array.from({length:7},()=>({mins:0,days:0}));
   Object.entries(days).forEach(([date,d])=>{
    const paid=Math.max(0,d.mins-(d.mins>0?breakFor(d.mins):0));
    paidMins+=paid;
    const dow=new Date(date+'T12:00:00').getDay();
    if(dow===0||dow===6)weekendMins+=paid;else weekdayMins+=paid;
+   if(paid>0){
+    dowTotals[dow].mins+=paid;
+    dowTotals[dow].days++;
+   }
    if(d.hol&&!d.mins)holidayDays++;
    if(d.food)nightsAway++;
    if(d.jobs>maxJobsInDay)maxJobsInDay=d.jobs;
@@ -220,17 +225,37 @@
    }
   });
 
+  const dowOrder=[
+   [1,'Mon'],[2,'Tue'],[3,'Wed'],[4,'Thu'],[5,'Fri'],[6,'Sat'],[0,'Sun']
+  ];
+  const dayOfWeekStats=dowOrder.map(([idx,label])=>{
+   const b=dowTotals[idx];
+   const avgMins=b.days?b.mins/b.days:0;
+   return {
+    day:label,
+    daysWorked:b.days,
+    totalMins:b.mins,
+    avgHours:Math.round((avgMins/60)*10)/10
+   };
+  });
+  let busiestDay=null;
+  dayOfWeekStats.forEach(item=>{
+   if(item.daysWorked>0&&(!busiestDay||item.avgHours>busiestDay.avgHours))busiestDay=item;
+  });
+
   let topReg=null;
   regCounts.forEach((count,reg)=>{
    if(!topReg||count>topReg.count)topReg={reg,count};
   });
 
   const streaks=computeStreaks(activeWeeks);
+  const avgWeeklyHours=activeWeeks.length?Math.round(((paidMins/60)/activeWeeks.length)*10)/10:0;
 
   return {
    timeframe,
    paidMins,
    paidHours:paidMins/60,
+   avgWeeklyHours,
    weekdayMins,
    weekendMins,
    totalTravelMins,
@@ -255,6 +280,8 @@
    weeksLogged:activeWeeks.length,
    maxShiftsInWeek,
    weeklySeries:weeklySeries.slice(-10),
+   dayOfWeekStats,
+   busiestDay,
    currentStreak:streaks.current,
    bestStreak:streaks.best
   };
@@ -633,6 +660,56 @@
   if(typeof root.showToast==='function')root.showToast('Stats card saved as PNG');
  }
 
+ const PREFS_PREFIX='mds_milestones_prefs_v1';
+ let editingHoliday=false;
+ let editingGoal=false;
+
+ function readPrefs(){
+  const defaults={holidayAllowance:28,goalType:'weeklyHours',goalTarget:45};
+  try{
+   const raw=localStorage.getItem(PREFS_PREFIX+empSuffix());
+   if(!raw)return defaults;
+   const p=JSON.parse(raw)||{};
+   return {
+    holidayAllowance:Math.max(1,Number(p.holidayAllowance)||28),
+    goalType:['weeklyHours','taxYearTakeHome','paidHours'].includes(p.goalType)?p.goalType:'weeklyHours',
+    goalTarget:Math.max(1,Number(p.goalTarget)||45)
+   };
+  }catch(_){return defaults}
+ }
+
+ function writePrefs(next){
+  try{localStorage.setItem(PREFS_PREFIX+empSuffix(),JSON.stringify(next))}catch(_){}
+ }
+
+ function buildDayOfWeekChartSvg(dowStats,busiestDay){
+  if(!dowStats||!dowStats.some(d=>d.daysWorked>0)){
+   return '<div class="ms-chart-empty">Log a few shifts to see your average hours by day of the week.</div>';
+  }
+  const w=360,h=132,padL=10,padR=10,padT=20,padB=24;
+  const plotW=w-padL-padR,plotH=h-padT-padB;
+  const maxVal=Math.max(10,...dowStats.map(d=>d.avgHours));
+  const step=plotW/dowStats.length;
+  const barW=Math.min(32,Math.max(14,step*0.58));
+  const yFor=v=>padT+plotH-(v/maxVal)*plotH;
+
+  const bars=dowStats.map((d,i)=>{
+   const x=padL+i*step+(step-barW)/2;
+   const y=yFor(d.avgHours);
+   const bh=d.daysWorked?Math.max(3,padT+plotH-y):2;
+   const isBest=busiestDay&&d.day===busiestDay.day&&d.daysWorked>0;
+   const fill=isBest?'var(--success, var(--accent))':'var(--accent)';
+   const opacity=d.daysWorked?(isBest?'1':'0.68'):'0.18';
+   return `<g>
+    <rect x="${x.toFixed(1)}" y="${(d.daysWorked?y:padT+plotH-2).toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="${fill}" opacity="${opacity}"></rect>
+    ${d.daysWorked?`<text x="${(x+barW/2).toFixed(1)}" y="${Math.max(11,y-4).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="${isBest?'700':'400'}" fill="var(--text)" font-family="var(--mono, monospace)">${d.avgHours}h</text>`:''}
+    <text x="${(x+barW/2).toFixed(1)}" y="${(h-6).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="${isBest?'700':'400'}" fill="${isBest?'var(--text)':'var(--subtext)'}">${d.day}</text>
+   </g>`;
+  }).join('');
+
+  return `<svg class="ms-chart-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Average hours by day of the week">${bars}</svg>`;
+ }
+
  function render(){
   const panel=$('section-milestones');
   if(!panel)return;
@@ -641,14 +718,17 @@
   const breakFn=typeof root.calcBreakMins==='function'?root.calcBreakMins:defaultBreakFor;
   const now=new Date();
   const allStats=computeStats(weeksMap,{timeframe:'all',breakFor:breakFn,now});
-  const periodStats=activeTimeframe==='all'?allStats:computeStats(weeksMap,{timeframe:activeTimeframe,breakFor:breakFn,now});
+  const taxYearStats=computeStats(weeksMap,{timeframe:'taxYear',breakFor:breakFn,now});
+  const periodStats=activeTimeframe==='all'?allStats:(activeTimeframe==='taxYear'?taxYearStats:computeStats(weeksMap,{timeframe:activeTimeframe,breakFor:breakFn,now}));
   const badges=evaluateMilestones(allStats);
   checkNewUnlocks(badges);
 
   let authUser=user;
   try{authUser=localStorage.getItem(AUTH_KEY)||user}catch(_){}
   const payInfo=computePeriodPay(weeksMap,activeTimeframe,authUser,root.MDSPay,breakFn,now);
+  const taxYearPay=activeTimeframe==='taxYear'?payInfo:computePeriodPay(weeksMap,'taxYear',authUser,root.MDSPay,breakFn,now);
 
+  const prefs=readPrefs();
   const unlockedCount=badges.filter(b=>b.unlocked).length;
   const totalBadges=badges.length;
   const overallPct=Math.round((unlockedCount/totalBadges)*100);
@@ -664,6 +744,39 @@
   const timeframeLabel=(filters.find(([id])=>id===activeTimeframe)||filters[0])[1];
 
   lastRenderState={user,rank,timeframeLabel,periodStats,allStats,badges,payInfo};
+
+  // Holiday Allowance Tracker (for active Tax Year)
+  const holAllowance=prefs.holidayAllowance;
+  const holUsed=taxYearStats.holidayDays;
+  const holRemaining=Math.max(0,holAllowance-holUsed);
+  const holPct=Math.min(100,Math.round((holUsed/holAllowance)*100));
+  const holBarClass=holPct>=90?'is-warn':'';
+
+  // Personal Goal calculation
+  let goalType=prefs.goalType;
+  if(goalType==='taxYearTakeHome'&&!taxYearPay)goalType='weeklyHours';
+  const goalTarget=prefs.goalTarget;
+  let goalCurrent=0,goalCurrentLabel='',goalTargetLabel='',goalSub='';
+  if(goalType==='weeklyHours'){
+   goalCurrent=periodStats.avgWeeklyHours;
+   goalCurrentLabel=`${goalCurrent}h / wk`;
+   goalTargetLabel=`Target ${goalTarget}h/wk`;
+   const diff=Math.max(0,Math.round((goalTarget-goalCurrent)*10)/10);
+   goalSub=diff<=0?'Target hit! 🎉':`${diff}h/wk to go`;
+  }else if(goalType==='taxYearTakeHome'){
+   goalCurrent=taxYearPay?taxYearPay.takeHome:0;
+   goalCurrentLabel=formatGBP(goalCurrent);
+   goalTargetLabel=`Target ${formatGBP(goalTarget)}`;
+   const diff=Math.max(0,Math.round(goalTarget-goalCurrent));
+   goalSub=diff<=0?'Target hit! 🎉':`${formatGBP(diff)} to go (${ty.label})`;
+  }else{
+   goalCurrent=Math.round(periodStats.paidHours*10)/10;
+   goalCurrentLabel=`${goalCurrent}h`;
+   goalTargetLabel=`Target ${goalTarget}h`;
+   const diff=Math.max(0,Math.round((goalTarget-goalCurrent)*10)/10);
+   goalSub=diff<=0?'Target hit! 🎉':`${diff}h to go`;
+  }
+  const goalPct=Math.min(100,Math.round((goalCurrent/goalTarget)*100));
 
   // Sort: unlocked first, then normal in-progress by %, then locked secret badges at the end
   const sortedBadges=[...badges].sort((a,b)=>{
@@ -706,11 +819,15 @@
      </div>`
    :'';
 
+  const busiestLabel=periodStats.busiestDay
+   ?`Busiest: ${periodStats.busiestDay.day} (${periodStats.busiestDay.avgHours}h avg)`
+   :'No shifts yet';
+
   panel.innerHTML=
    `<div class="ms-head">
      <div>
       <h2>Milestones &amp; Stats</h2>
-      <p>Your hours, travel split, weekly trends, records, and driver badges.</p>
+      <p>Your hours, travel split, weekly trends, goals, records, and driver badges.</p>
      </div>
      <button type="button" class="ms-share-btn" id="ms-share-card-btn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
@@ -749,7 +866,7 @@
      <div class="card ms-stat-card">
       <span class="ms-stat-label">Weeks logged</span>
       <strong class="ms-stat-value">${periodStats.weeksLogged}</strong>
-      <span class="ms-stat-sub">Best streak: ${allStats.bestStreak}w</span>
+      <span class="ms-stat-sub">${periodStats.avgWeeklyHours}h/wk avg</span>
      </div>
      <div class="card ms-stat-card">
       <span class="ms-stat-label">Nights away</span>
@@ -767,6 +884,51 @@
       <span class="ms-stat-sub">Unique regs</span>
      </div>
      ${payCardHtml}
+    </div>
+
+    <div class="ms-tracker-grid">
+     <div class="card ms-tracker-card">
+      <div class="ms-tracker-head">
+       <h3>Holiday Allowance (${esc(ty.label)})</h3>
+       <button type="button" class="ms-edit-btn" id="ms-hol-edit-btn">${editingHoliday?'Close':'Edit'}</button>
+      </div>
+      <div class="ms-tracker-nums">
+       <strong class="ms-tracker-big">${holRemaining} left</strong>
+       <span class="ms-tracker-sub">${holUsed} / ${holAllowance} days used</span>
+      </div>
+      <div class="ms-progress-track" role="progressbar" aria-valuenow="${holPct}" aria-valuemin="0" aria-valuemax="100">
+       <div class="ms-progress-fill ${holBarClass}" style="width:${holPct}%"></div>
+      </div>
+      ${editingHoliday?`<div class="ms-inline-form">
+       <label for="ms-hol-input" class="ms-tracker-sub">Days/yr:</label>
+       <input type="number" id="ms-hol-input" min="1" max="60" step="0.5" value="${holAllowance}">
+       <button type="button" class="ms-save-btn" id="ms-hol-save-btn">Save</button>
+      </div>`:''}
+     </div>
+
+     <div class="card ms-tracker-card">
+      <div class="ms-tracker-head">
+       <h3>Personal Goal</h3>
+       <button type="button" class="ms-edit-btn" id="ms-goal-edit-btn">${editingGoal?'Close':'Edit'}</button>
+      </div>
+      <div class="ms-tracker-nums">
+       <strong class="ms-tracker-big">${esc(goalCurrentLabel)}</strong>
+       <span class="ms-tracker-sub">${esc(goalTargetLabel)} · ${goalPct}%</span>
+      </div>
+      <div class="ms-progress-track" role="progressbar" aria-valuenow="${goalPct}" aria-valuemin="0" aria-valuemax="100">
+       <div class="ms-progress-fill ${goalPct>=100?'is-success':''}" style="width:${goalPct}%"></div>
+      </div>
+      <span class="ms-tracker-sub">${esc(goalSub)}</span>
+      ${editingGoal?`<div class="ms-inline-form">
+       <select id="ms-goal-type">
+        <option value="weeklyHours"${goalType==='weeklyHours'?' selected':''}>Weekly hrs avg</option>
+        ${taxYearPay?`<option value="taxYearTakeHome"${goalType==='taxYearTakeHome'?' selected':''}>Tax-year take-home (£)</option>`:''}
+        <option value="paidHours"${goalType==='paidHours'?' selected':''}>Period paid hrs</option>
+       </select>
+       <input type="number" id="ms-goal-target" min="1" step="1" value="${goalTarget}">
+       <button type="button" class="ms-save-btn" id="ms-goal-save-btn">Save</button>
+      </div>`:''}
+     </div>
     </div>
 
     <div class="ms-visual-grid">
@@ -787,6 +949,14 @@
       <h3>Weekly Hours (Last ${periodStats.weeklySeries.length||10} Weeks)</h3>
       <div class="ms-chart-wrap">${buildWeeklyChartSvg(periodStats.weeklySeries)}</div>
      </div>
+    </div>
+
+    <div class="card ms-dow-card">
+     <div class="ms-dow-head">
+      <h3>Average Hours by Day of Week</h3>
+      <span class="ms-dow-sub">${esc(busiestLabel)}</span>
+     </div>
+     <div class="ms-chart-wrap">${buildDayOfWeekChartSvg(periodStats.dayOfWeekStats,periodStats.busiestDay)}</div>
     </div>
 
     <div class="card ms-records">
@@ -838,6 +1008,50 @@
     shareStatsCard().catch(()=>{
      if(typeof root.showToast==='function')root.showToast('Could not generate stats card.');
     });
+   });
+  }
+
+  const holEditBtn=$('ms-hol-edit-btn');
+  if(holEditBtn){
+   holEditBtn.addEventListener('click',()=>{editingHoliday=!editingHoliday;render()});
+  }
+  const holSaveBtn=$('ms-hol-save-btn');
+  if(holSaveBtn){
+   holSaveBtn.addEventListener('click',()=>{
+    const val=Number($('ms-hol-input')?.value);
+    if(Number.isFinite(val)&&val>=1&&val<=60){
+     writePrefs({...prefs,holidayAllowance:val});
+     editingHoliday=false;
+     render();
+    }
+   });
+  }
+
+  const goalEditBtn=$('ms-goal-edit-btn');
+  if(goalEditBtn){
+   goalEditBtn.addEventListener('click',()=>{editingGoal=!editingGoal;render()});
+  }
+  const goalTypeSel=$('ms-goal-type');
+  if(goalTypeSel){
+   goalTypeSel.addEventListener('change',()=>{
+    const inp=$('ms-goal-target');
+    if(!inp)return;
+    const t=goalTypeSel.value;
+    if(t==='weeklyHours')inp.value='45';
+    else if(t==='taxYearTakeHome')inp.value='35000';
+    else inp.value='1500';
+   });
+  }
+  const goalSaveBtn=$('ms-goal-save-btn');
+  if(goalSaveBtn){
+   goalSaveBtn.addEventListener('click',()=>{
+    const t=$('ms-goal-type')?.value||'weeklyHours';
+    const val=Number($('ms-goal-target')?.value);
+    if(Number.isFinite(val)&&val>=1){
+     writePrefs({...prefs,goalType:t,goalTarget:val});
+     editingGoal=false;
+     render();
+    }
    });
   }
  }

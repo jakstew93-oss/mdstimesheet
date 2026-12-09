@@ -58,6 +58,9 @@ assert.strictEqual(all.totalOnSiteMins, 870, 'Total on-site mins should be 450 +
 assert.strictEqual(all.longestTravelDay.mins, 270, 'Longest travel day should be 270 mins');
 assert.strictEqual(all.weeksLogged, 4, 'Should count 4 weeks logged');
 assert.strictEqual(all.weeklySeries.length, 4, 'Weekly series should contain 4 weeks');
+assert.strictEqual(all.dayOfWeekStats.length, 7, 'Should have 7 day-of-week buckets Mon-Sun');
+assert.ok(all.busiestDay && all.busiestDay.day === 'Mon', 'Busiest day should be Mon (11h paid)');
+assert.ok(all.avgWeeklyHours > 0, 'Average weekly hours should be positive');
 assert.strictEqual(all.bestStreak, 4, 'Best streak should be 4 consecutive weeks');
 
 // Tax year bounds check (UK 6 Apr - 5 Apr)
