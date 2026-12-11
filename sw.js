@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mdsmiths-timesheet-v134';
+const CACHE_NAME = 'mdsmiths-timesheet-v135';
 const NAV_TIMEOUT_MS = 2500;
 const APP_SHELL = [
   './',
@@ -21,6 +21,8 @@ const APP_SHELL = [
   './pocket-tools.js?v=79',
   './milestones.css?v=5',
   './milestones.js?v=7',
+  './christmas.css?v=1',
+  './christmas.js?v=1',
   './test-results.js?v=79',
   './vehicle-regs.css?v=80',
   './vehicle-regs.js?v=82',

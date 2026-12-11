@@ -1,0 +1,150 @@
+/* Festive Christmas decorations for all accounts and themes (Dec 1 – Jan 5). */
+
+/* Twinkling fairy lights draped along the top */
+.xmas-lights {
+  position: relative;
+  z-index: 45;
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-start;
+  height: 24px;
+  width: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(#1f5c2e, #1f5c2e) 0 4px / 100% 2px no-repeat;
+}
+.xmas-bulb {
+  position: relative;
+  width: 8px;
+  height: 11px;
+  margin-top: 6px;
+  border-radius: 40% 40% 50% 50%;
+  background: var(--xbulb);
+  box-shadow: 0 0 8px var(--xbulb), 0 0 14px var(--xbulb);
+  animation: xmas-twinkle 1.8s ease-in-out infinite alternate;
+}
+.xmas-bulb:nth-child(even) { margin-top: 8px; }
+.xmas-bulb::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 1.5px;
+  width: 5px;
+  height: 3px;
+  border-radius: 2px 2px 0 0;
+  background: #2b3a30;
+}
+.xmas-bulb-0 { --xbulb: #ff4d5a; }
+.xmas-bulb-1 { --xbulb: #34d399; }
+.xmas-bulb-2 { --xbulb: #fbbf24; }
+.xmas-bulb-3 { --xbulb: #60a5fa; }
+
+@keyframes xmas-twinkle {
+  0%   { opacity: 0.42; box-shadow: 0 0 2px var(--xbulb); }
+  100% { opacity: 1;    box-shadow: 0 0 9px var(--xbulb), 0 0 16px var(--xbulb); }
+}
+
+/* Festive banner */
+.xmas-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin: 0 0 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  background: linear-gradient(135deg, rgba(185, 28, 28, 0.22), rgba(21, 128, 61, 0.22));
+  color: var(--text, #f8fafc);
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+.xmas-banner-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.xmas-banner-copy strong {
+  color: var(--text, #f8fafc);
+  font-weight: 700;
+}
+.xmas-countdown {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--mono, monospace);
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(251, 191, 36, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  color: #fde68a;
+}
+:root[data-app-theme="paper"] .xmas-banner,
+:root[data-app-theme="sand"] .xmas-banner {
+  background: linear-gradient(135deg, rgba(220, 38, 38, 0.1), rgba(22, 163, 74, 0.1));
+  border-color: rgba(185, 28, 28, 0.28);
+}
+:root[data-app-theme="paper"] .xmas-countdown,
+:root[data-app-theme="sand"] .xmas-countdown {
+  background: rgba(185, 28, 28, 0.1);
+  border-color: rgba(185, 28, 28, 0.3);
+  color: #991b1b;
+}
+
+.xmas-toggle {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(0, 0, 0, 0.18);
+  color: var(--text, #f8fafc);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  min-height: 0;
+  white-space: nowrap;
+}
+:root[data-app-theme="paper"] .xmas-toggle,
+:root[data-app-theme="sand"] .xmas-toggle {
+  border-color: rgba(0, 0, 0, 0.18);
+  background: rgba(255, 255, 255, 0.65);
+}
+
+/* Santa hat badge on the brand lockup / login title */
+:root[data-xmas-active="on"] .uio-brand-mark::after {
+  content: '🎅';
+  position: absolute;
+  top: -10px;
+  right: -8px;
+  font-size: 14px;
+  line-height: 1;
+  pointer-events: none;
+}
+:root[data-xmas-active="on"] .uio-brand-mark {
+  position: relative;
+}
+
+/* Falling snow canvas (never blocks taps or scrolling) */
+.xmas-snow-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 48;
+  pointer-events: none;
+}
+
+/* Pixel theme adjustments */
+:root:is([data-app-theme="arcade"], [data-app-theme="pacman"]) .xmas-banner,
+:root:is([data-app-theme="arcade"], [data-app-theme="pacman"]) .xmas-countdown,
+:root:is([data-app-theme="arcade"], [data-app-theme="pacman"]) .xmas-toggle {
+  border-radius: 0;
+  font-size: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas-bulb { animation: none; }
+}
