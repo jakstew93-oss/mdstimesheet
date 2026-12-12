@@ -411,6 +411,53 @@
   };
  }
 
+ // Estimate paid holiday hours per day using UK 52-week average (works for all drivers, no rate needed).
+ function computeHolidayHoursEstimate(weeksMap,payHistory,breakFor){
+  const baseDailyHours=Number(root.MDS_CONFIG?.rates?.holidayHours)||8;
+  const breakFn=typeof breakFor==='function'?breakFor:defaultBreakFor;
+  const weekHours=[];
+  const seen=new Set();
+
+  Object.entries(weeksMap||{}).sort(([a],[b])=>b.localeCompare(a)).forEach(([wk,bucket])=>{
+   const list=(Array.isArray(bucket?.entries)?bucket.entries:[]).filter(e=>e&&!e.hol&&entryMins(e)>0);
+   if(!list.length)return;
+   const days={};
+   list.forEach(e=>{if(e.date)days[e.date]=(days[e.date]||0)+entryMins(e)});
+   let paidMins=0;
+   Object.values(days).forEach(m=>{paidMins+=Math.max(0,m-(m>0?breakFn(m):0))});
+   if(paidMins>0){
+    weekHours.push({week:wk,hours:paidMins/60});
+    seen.add(wk);
+   }
+  });
+  (Array.isArray(payHistory)?payHistory:[]).forEach(h=>{
+   const wk=String(h?.week||'').trim();
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(wk)||seen.has(wk))return;
+   const mins=Number.isFinite(Number(h.afterMins))?Number(h.afterMins):Number(h.grossMins);
+   if(!Number.isFinite(mins)||mins<=0)return;
+   seen.add(wk);
+   weekHours.push({week:wk,hours:mins/60});
+  });
+
+  weekHours.sort((a,b)=>b.week.localeCompare(a.week));
+  const refWeeks=weekHours.slice(0,52);
+  const weeksUsed=refWeeks.length;
+  const avgWeeklyHours=weeksUsed?refWeeks.reduce((s,w)=>s+w.hours,0)/weeksUsed:baseDailyHours*5;
+  const avgDailyHours=Math.round((avgWeeklyHours/5)*10)/10;
+  const dailyHours=Math.max(baseDailyHours,avgDailyHours);
+  const usingAverage=weeksUsed>0&&avgDailyHours>baseDailyHours;
+
+  return {
+   baseDailyHours,
+   avgDailyHours,
+   dailyHours,
+   fullWeekHours:Math.round((dailyHours*5)*10)/10,
+   weeksUsed,
+   usingAverage,
+   forDays:days=>Math.round((dailyHours*Math.max(0,Number(days)||0))*10)/10
+  };
+ }
+
  // Estimate holiday pay using UK 52-week average reference period (falling back to base holidayHours * rate).
  function computeHolidayPayEstimate(weeksMap,payHistory,user,payApi,breakFor){
   if(!payApi||!user)return null;
@@ -467,7 +514,6 @@
    return Math.max(0,Math.round((g-tax-ni-pension)*100)/100);
   }
 
-  // Estimate gross & take-home for N holiday working days (pro-rating a full 5-day holiday week's effective net rate).
   const fullWeekGross=Math.round((dailyGross*5)*100)/100;
   const fullWeekTakeHome=netForWeekGross(fullWeekGross);
   const dailyTakeHome=Math.round((fullWeekTakeHome/5)*100)/100;
@@ -499,6 +545,7 @@
   entryTravelSplit,
   evaluateMilestones,
   computePeriodPay,
+  computeHolidayHoursEstimate,
   computeHolidayPayEstimate,
   driverRank,
   ukTaxYearBounds,
@@ -1213,28 +1260,31 @@
   const holBarClass=bal.pct>=90?'is-warn':'';
 
   const breakFn=typeof root.calcBreakMins==='function'?root.calcBreakMins:defaultBreakFor;
+  const payHistory=readPayHistory();
   let authUser=currentUser();
   try{authUser=localStorage.getItem(AUTH_KEY)||authUser}catch(_){}
-  const holPay=computeHolidayPayEstimate(weeksMap,readPayHistory(),authUser,root.MDSPay,breakFn);
+  const holHrs=computeHolidayHoursEstimate(weeksMap,payHistory,breakFn);
+  const holPay=computeHolidayPayEstimate(weeksMap,payHistory,authUser,root.MDSPay,breakFn);
 
   // Live preview of dates currently typed in the Holiday Form
   const formFrom=$('holidayFrom')?.value||'';
   const formTo=$('holidayTo')?.value||'';
   const pendingDays=expandWorkingDays(formFrom,formTo).length;
+  const reqHrs=pendingDays>0?holHrs.forDays(pendingDays):0;
   const reqPay=pendingDays>0&&holPay?holPay.forDays(pendingDays):null;
   const previewHtml=pendingDays>0
-   ?`<div class="ms-hol-preview">This request: ${pendingDays} working day${pendingDays===1?'':'s'} &rarr; ${Math.max(0,Math.round((bal.remaining-pendingDays)*10)/10)} left after${reqPay?` · Est. ~${formatGBP(reqPay.takeHome)} take-home (${formatGBP(reqPay.gross)} gross)`:''}</div>`
+   ?`<div class="ms-hol-preview">This request: ${pendingDays} working day${pendingDays===1?'':'s'} &rarr; ${Math.max(0,Math.round((bal.remaining-pendingDays)*10)/10)} left after · ~${reqHrs}h paid${reqPay?` (~${formatGBP(reqPay.takeHome)} net)`:''}</div>`
    :'';
 
+  const remHrs=holHrs.forDays(bal.remaining);
   const remPay=holPay?holPay.forDays(bal.remaining):null;
-  const holPayHtml=holPay
-   ?`<div class="ms-hol-pay-box">
-      <div class="ms-hol-pay-row"><span>Est. holiday pay / day</span><strong>~${formatGBP(holPay.dailyTakeHome)} net (${formatGBP(holPay.dailyGross)} gross)</strong></div>
-      <div class="ms-hol-pay-row"><span>Est. 1 week off (5 days)</span><strong>~${formatGBP(holPay.fullWeekTakeHome)} net (${formatGBP(holPay.fullWeekGross)} gross)</strong></div>
-      ${remPay&&bal.remaining>0?`<div class="ms-hol-pay-row"><span>Remaining ${bal.remaining}d value</span><strong>~${formatGBP(remPay.takeHome)} net (${formatGBP(remPay.gross)} gross)</strong></div>`:''}
-      <div class="ms-hol-pay-note">${holPay.usingAverage?`Close guess using your ${holPay.weeksUsed}-wk average (UK 52-wk reference rule).`:'Close guess based on your standard holiday hours & hourly rate.'}</div>
-     </div>`
-   :'';
+  const holPayHtml=
+   `<div class="ms-hol-pay-box">
+     <div class="ms-hol-pay-row"><span>Est. holiday hours / day</span><strong>~${holHrs.dailyHours} hrs / day${holPay?` (~${formatGBP(holPay.dailyTakeHome)} net)`:''}</strong></div>
+     <div class="ms-hol-pay-row"><span>Est. 1 week off (5 days)</span><strong>~${holHrs.fullWeekHours} hrs${holPay?` (~${formatGBP(holPay.fullWeekTakeHome)} net)`:''}</strong></div>
+     ${bal.remaining>0?`<div class="ms-hol-pay-row"><span>Remaining ${bal.remaining}d est.</span><strong>~${remHrs} hrs${remPay?` (~${formatGBP(remPay.takeHome)} net)`:''}</strong></div>`:''}
+     <div class="ms-hol-pay-note">${holHrs.usingAverage?`Close guess using your ${holHrs.weeksUsed}-wk average (UK 52-wk rule; base ${holHrs.baseDailyHours}h/day).`:`Base ${holHrs.baseDailyHours}h/day (log more weeks to average overtime).`}</div>
+    </div>`;
 
   const bookedHtml=bal.activeBooked.length
    ?`<div class="ms-hol-list">${bal.activeBooked.map(h=>`<span class="ms-hol-chip">${esc(formatShortDate(h.from))}–${esc(formatShortDate(h.to))} (${h.tyDays}d)<button type="button" class="ms-hol-del" data-hol-del="${esc(h.id)}" aria-label="Remove booked holiday">&times;</button></span>`).join('')}</div>`
