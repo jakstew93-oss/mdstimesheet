@@ -20,6 +20,7 @@
    whatIfBreak:["Jak Stewart"],
    splitDay:["Jak Stewart"],
    uiOverhaul:["Jak Stewart"],
+   aiAssistant:["Jak Stewart"],
   },
   rates:{
    mileage:0.25,
@@ -61,6 +62,7 @@
     whatIfBreak:strArr(f.whatIfBreak,BASE_CONFIG.features.whatIfBreak),
     splitDay:strArr(f.splitDay,BASE_CONFIG.features.splitDay),
     uiOverhaul:strArr(f.uiOverhaul,BASE_CONFIG.features.uiOverhaul),
+    aiAssistant:strArr(f.aiAssistant,BASE_CONFIG.features.aiAssistant),
    },
    rates:{
     mileage:num(r.mileage,BASE_CONFIG.rates.mileage),

@@ -1,0 +1,232 @@
+/* AI Assistant section (per-driver gated via MDS_CONFIG.features.aiAssistant). */
+#section-ai { max-width: 780px; margin: 0 auto; padding: 16px 14px 96px; }
+#section-ai[hidden] { display: none !important; }
+:root[data-ui-overhaul="on"] #section-ai { max-width: none; }
+
+#section-ai .ai-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0 2px 12px;
+}
+#section-ai .ai-head h2 { margin: 0 0 4px; font-size: 22px; color: var(--accent); }
+#section-ai .ai-head p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--subtext); }
+
+#section-ai .ai-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-family: var(--mono, monospace);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--subtext);
+  white-space: nowrap;
+}
+#section-ai .ai-mode-pill.is-gemini {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Quick prompt chips */
+#section-ai .ai-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+#section-ai .ai-chip {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  min-height: 0;
+  transition: border-color 0.18s ease, color 0.18s ease;
+}
+#section-ai .ai-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Chat feed */
+#section-ai .ai-chat-card {
+  margin: 0 0 12px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#section-ai .ai-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 52vh;
+  min-height: 220px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+#section-ai .ai-msg {
+  max-width: 88%;
+  padding: 10px 13px;
+  border-radius: 14px;
+  font-size: 13.5px;
+  line-height: 1.48;
+  word-wrap: break-word;
+}
+#section-ai .ai-msg--user {
+  align-self: flex-end;
+  background: var(--accent);
+  color: #0b1017;
+  font-weight: 600;
+  border-bottom-right-radius: 4px;
+}
+#section-ai .ai-msg--bot {
+  align-self: flex-start;
+  background: rgba(128, 128, 128, 0.1);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-bottom-left-radius: 4px;
+}
+#section-ai .ai-msg-text { white-space: pre-wrap; }
+
+/* Parsed shift preview card inside chat */
+#section-ai .ai-shift-preview {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--accent);
+  background: rgba(128, 128, 128, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#section-ai .ai-shift-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 10px;
+  font-size: 12.5px;
+}
+#section-ai .ai-shift-grid span { color: var(--subtext); }
+#section-ai .ai-shift-grid strong {
+  color: var(--text);
+  font-family: var(--mono, monospace);
+}
+#section-ai .ai-fill-btn {
+  appearance: none;
+  border: none;
+  background: var(--accent);
+  color: #0b1017;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 7px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  min-height: 0;
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+/* Composer */
+#section-ai .ai-composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+#section-ai .ai-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: inherit;
+  font-size: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(128, 128, 128, 0.08);
+  color: var(--text);
+}
+#section-ai .ai-mic-btn,
+#section-ai .ai-send-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 10px 13px;
+  border-radius: 10px;
+  cursor: pointer;
+  min-height: 0;
+  flex-shrink: 0;
+}
+#section-ai .ai-mic-btn.is-listening {
+  border-color: var(--danger, #f87171);
+  color: var(--danger, #f87171);
+}
+#section-ai .ai-send-btn {
+  background: var(--accent);
+  color: #0b1017;
+  border-color: var(--accent);
+}
+#section-ai .ai-send-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Gemini API Key collapsible card */
+#section-ai .ai-settings details {
+  cursor: pointer;
+}
+#section-ai .ai-settings summary {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--accent);
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+#section-ai .ai-settings summary::-webkit-details-marker { display: none; }
+#section-ai .ai-key-body {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--subtext);
+}
+#section-ai .ai-key-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#section-ai .ai-key-row input {
+  flex: 1 1 200px;
+  min-width: 0;
+  font: inherit;
+  font-size: 13px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(128, 128, 128, 0.08);
+  color: var(--text);
+}
+
+/* Pixel theme adjustments */
+:root:is([data-app-theme="arcade"], [data-app-theme="pacman"]) #section-ai .ai-chip,
+:root:is([data-app-theme="arcade"], [data-app-theme="pacman"]) #section-ai .ai-mode-pill,
+:root:is([data-app-theme="arcade"], [data-app-theme="pacman"]) #section-ai .ai-msg {
+  border-radius: 0;
+  font-size: 16px;
+}

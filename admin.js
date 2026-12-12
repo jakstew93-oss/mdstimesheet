@@ -249,6 +249,7 @@
   lines.push('   whatIfBreak:'+JSON.stringify(cfg.features.whatIfBreak||['Jak Stewart'])+',');
   lines.push('   splitDay:'+JSON.stringify(cfg.features.splitDay||['Jak Stewart'])+',');
   lines.push('   uiOverhaul:'+JSON.stringify(cfg.features.uiOverhaul||['Jak Stewart'])+',');
+  lines.push('   aiAssistant:'+JSON.stringify(cfg.features.aiAssistant||['Jak Stewart'])+',');
   lines.push('  },');
   lines.push('  rates:{');
   lines.push('   mileage:'+cfg.rates.mileage+',');
@@ -286,7 +287,7 @@
   const addedVans=(nextCfg?.fleet||[]).filter(([r])=>!oldVans.has(r)).map(([r,l])=>l?r+' ('+l+')':r);
   if(addedVans.length)items.push('New company van'+(addedVans.length>1?'s':'')+': '+addedVans.join(', ')+'.');
 
-  const featLabels={payEstimate:'Pay Estimate',shiftDial:'Shift Dial',sundayReminder:'Sunday Reminder',whatIfBreak:'Break-cliff What-If',splitDay:'Save & Next Job',uiOverhaul:'Modern UI'};
+  const featLabels={payEstimate:'Pay Estimate',shiftDial:'Shift Dial',sundayReminder:'Sunday Reminder',whatIfBreak:'Break-cliff What-If',splitDay:'Save & Next Job',uiOverhaul:'Modern UI',aiAssistant:'AI Assistant'};
   for(const [k,label] of Object.entries(featLabels)){
    const before=new Set(baseCfg?.features?.[k]||[]);
    const added=(nextCfg?.features?.[k]||[]).filter(u=>!before.has(u));
@@ -386,6 +387,7 @@
     whatIfBreak:[...(src?.features?.whatIfBreak||['Jak Stewart'])],
     splitDay:[...(src?.features?.splitDay||['Jak Stewart'])],
     uiOverhaul:[...(src?.features?.uiOverhaul||['Jak Stewart'])],
+    aiAssistant:[...(src?.features?.aiAssistant||['Jak Stewart'])],
    },
    rates:{...(src?.rates||{mileage:0.25,night:20,holidayHours:8,satX:1.5,sunX:1.5})},
    notice:{...(src?.notice||{id:'',text:'',expires:''})},
@@ -808,7 +810,7 @@
   const box=$('adm-rollouts');if(!box)return;
   box.replaceChildren();
   const loginUsers=workingRoster.filter(r=>r.password);
-  const feats=[['payEstimate','Pay'],['shiftDial','Dial'],['sundayReminder','Sun'],['whatIfBreak','Break'],['splitDay','Split'],['uiOverhaul','UI']];
+  const feats=[['payEstimate','Pay'],['shiftDial','Dial'],['sundayReminder','Sun'],['whatIfBreak','Break'],['splitDay','Split'],['uiOverhaul','UI'],['aiAssistant','AI']];
   const head=document.createElement('div');head.className='adm-rollout-row adm-rollout-head';
   head.innerHTML='<span>Driver</span>'+feats.map(([,l])=>'<span>'+l+'</span>').join('');
   box.append(head);
@@ -968,7 +970,7 @@
 
    +'<div class="card">'
     +'<h2>Feature Rollouts (Defaults)</h2>'
-    +'<p class="adm-sub">Choose who gets Pay Estimate, Shift Dial, Sunday Reminder, Break-cliff What-If, and Save &amp; Next Job.</p>'
+    +'<p class="adm-sub">Choose who gets Pay Estimate, Shift Dial, Sunday Reminder, Break-cliff What-If, Save &amp; Next Job, Modern UI, and AI Assistant.</p>'
     +'<div id="adm-rollouts" class="adm-rollouts"></div>'
    +'</div>'
 

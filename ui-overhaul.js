@@ -64,6 +64,7 @@
   expenses:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>',
   admin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
   milestones:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>',
+  ai:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.7L18.5 9.5l-4.6 1.8L12 16l-1.9-4.7L5.5 9.5l4.6-1.8L12 3z"/><path d="M5 17l.8 1.9L7.7 19.7l-1.9.8L5 22l-.8-1.5-1.9-.8 1.9-.8L5 17z"/><path d="M19 15l.7 1.5 1.5.7-1.5.7-.7 1.5-.7-1.5-1.5-.7 1.5-.7.7-1.5z"/></svg>',
   palette:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-5-4.5-8.6-10-8.6z"/></svg>',
   logout:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>',
   chev:'<svg class="uio-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>',
@@ -76,6 +77,7 @@
   holiday:'Holiday',
   expenses:'Expenses',
   milestones:'Milestones',
+  ai:'AI',
   admin:'Admin',
  };
 
@@ -194,6 +196,7 @@
      +'</div>'
      +'<div class="uio-quick-themes" id="uio-quick-themes" role="group" aria-label="Quick theme switcher"></div>'
      +'<button type="button" class="uio-pop-item" id="uio-pop-milestones" role="menuitem">'+ICONS.milestones+'<span>Milestones &amp; stats</span></button>'
+     +'<button type="button" class="uio-pop-item" id="uio-pop-ai" role="menuitem" hidden>'+ICONS.ai+'<span>AI Assistant</span></button>'
      +'<button type="button" class="uio-pop-item" id="uio-pop-appearance" role="menuitem">'+ICONS.palette+'<span>Appearance &amp; layout</span></button>'
      +'<button type="button" class="uio-pop-item" id="uio-pop-admin" role="menuitem" hidden>'+ICONS.admin+'<span>Admin controls</span></button>'
      +'<button type="button" class="uio-pop-item uio-danger" id="uio-pop-logout" role="menuitem">'+ICONS.logout+'<span>Sign out</span></button>'
@@ -244,6 +247,10 @@
    doc.getElementById('uio-pop-milestones').addEventListener('click',()=>{
     closePop();
     selectSection('milestones');
+   });
+   doc.getElementById('uio-pop-ai').addEventListener('click',()=>{
+    closePop();
+    selectSection('ai');
    });
    doc.getElementById('uio-pop-appearance').addEventListener('click',()=>{
     closePop();
@@ -326,11 +333,13 @@
   const popName=doc.getElementById('uio-pop-name');
   const popRole=doc.getElementById('uio-pop-role');
   const adminBtn=doc.getElementById('uio-pop-admin');
+  const aiBtn=doc.getElementById('uio-pop-ai');
   if(hdrName&&hdrName.textContent!==firstName)hdrName.textContent=firstName;
   if(popName&&popName.textContent!==authUser)popName.textContent=authUser||'Not signed in';
   const isAdmin=opts.some(o=>o.value==='admin');
   if(popRole)popRole.textContent=isAdmin?'Admin · Modern UI':'Modern UI';
   if(adminBtn)adminBtn.hidden=!isAdmin;
+  if(aiBtn)aiBtn.hidden=!opts.some(o=>o.value==='ai');
 
   const hdrAv=doc.getElementById('uio-hdr-avatar');
   const popAv=doc.getElementById('uio-pop-avatar');
