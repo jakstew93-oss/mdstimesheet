@@ -225,6 +225,24 @@
    }
   });
 
+  // Merge older cleared weeks saved in ts_payhist (skipping any week already present in timesheet_weeks_v1)
+  const seenWeeks=new Set(activeWeeks);
+  const payHistory=Array.isArray(opts.payHistory)?opts.payHistory:[];
+  payHistory.forEach(h=>{
+   const wk=String(h?.week||'').trim();
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(wk)||seenWeeks.has(wk))return;
+   if(!inTimeframe(wk,timeframe,now))return;
+   const mins=Number.isFinite(Number(h.afterMins))?Number(h.afterMins):Number(h.grossMins);
+   if(!Number.isFinite(mins)||mins<=0)return;
+   seenWeeks.add(wk);
+   activeWeeks.push(wk);
+   paidMins+=mins;
+   weekdayMins+=mins;
+   if(mins>maxPaidMinsInWeek)maxPaidMinsInWeek=mins;
+   weeklySeries.push({week:wk,label:formatWeekLabel(wk),paidMins:mins,paidHours:Math.round((mins/60)*10)/10});
+  });
+  weeklySeries.sort((a,b)=>a.week.localeCompare(b.week));
+
   const dowOrder=[
    [1,'Mon'],[2,'Tue'],[3,'Wed'],[4,'Thu'],[5,'Fri'],[6,'Sat'],[0,'Sun']
   ];
@@ -338,7 +356,7 @@
   return 'Fresh on Site';
  }
 
- function computePeriodPay(weeksMap,timeframe,user,payApi,breakFor,now){
+ function computePeriodPay(weeksMap,timeframe,user,payApi,breakFor,now,payHistory){
   if(!payApi||!user)return null;
   let pref=null,savedText=null;
   try{
@@ -355,7 +373,8 @@
   try{saved=JSON.parse(savedText||'{}')||{}}catch(_){}
   const settings=payApi.clean(saved);
   let gross=0,takeHome=0,weeksCounted=0;
-  Object.values(weeksMap||{}).forEach(bucket=>{
+  const countedWeeks=new Set();
+  Object.entries(weeksMap||{}).forEach(([wk,bucket])=>{
    const list=(Array.isArray(bucket?.entries)?bucket.entries:[]).filter(e=>e&&inTimeframe(e.date,timeframe,now));
    if(!list.length)return;
    const est=payApi.estimate(list,settings,breakFor);
@@ -363,7 +382,23 @@
     gross+=(Number(est.total)||Number(est.gross)||0);
     takeHome+=(Number(est.takeHome)||0);
     weeksCounted++;
+    countedWeeks.add(wk);
    }
+  });
+  (Array.isArray(payHistory)?payHistory:[]).forEach(h=>{
+   const wk=String(h?.week||'').trim();
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(wk)||countedWeeks.has(wk))return;
+   if(!inTimeframe(wk,timeframe,now))return;
+   const mins=Number.isFinite(Number(h.afterMins))?Number(h.afterMins):Number(h.grossMins);
+   if(!Number.isFinite(mins)||mins<=0)return;
+   countedWeeks.add(wk);
+   const wkGross=Math.round(((mins/60)*settings.rate)*100)/100;
+   const pension=typeof payApi.weeklyPension==='function'?payApi.weeklyPension(wkGross,settings):0;
+   const tax=typeof payApi.weeklyTax==='function'?payApi.weeklyTax(wkGross-(settings.pensionBeforeTax?pension:0),settings.taxCode):0;
+   const ni=typeof payApi.weeklyNI==='function'?payApi.weeklyNI(wkGross):0;
+   gross+=wkGross;
+   takeHome+=Math.max(0,wkGross-tax-ni-pension);
+   weeksCounted++;
   });
   const avgWeeklyTakeHome=weeksCounted>0?takeHome/weeksCounted:0;
   const projectedAnnualTakeHome=weeksCounted>0?Math.round(avgWeeklyTakeHome*52):0;
@@ -422,6 +457,14 @@
    const parsed=JSON.parse(raw);
    return parsed&&parsed.weeks&&typeof parsed.weeks==='object'?parsed.weeks:{};
   }catch(_){return {}}
+ }
+
+ function readPayHistory(){
+  try{
+   const raw=localStorage.getItem('ts_payhist'+empSuffix());
+   const parsed=JSON.parse(raw||'[]');
+   return Array.isArray(parsed)?parsed:[];
+  }catch(_){return []}
  }
 
  function formatShortDate(iso){
@@ -763,18 +806,19 @@
   if(!panel)return;
   const user=currentUser()||'Driver';
   const weeksMap=readWeeksMap();
+  const payHistory=readPayHistory();
   const breakFn=typeof root.calcBreakMins==='function'?root.calcBreakMins:defaultBreakFor;
   const now=new Date();
-  const allStats=computeStats(weeksMap,{timeframe:'all',breakFor:breakFn,now});
-  const taxYearStats=computeStats(weeksMap,{timeframe:'taxYear',breakFor:breakFn,now});
-  const periodStats=activeTimeframe==='all'?allStats:(activeTimeframe==='taxYear'?taxYearStats:computeStats(weeksMap,{timeframe:activeTimeframe,breakFor:breakFn,now}));
+  const allStats=computeStats(weeksMap,{timeframe:'all',breakFor:breakFn,now,payHistory});
+  const taxYearStats=computeStats(weeksMap,{timeframe:'taxYear',breakFor:breakFn,now,payHistory});
+  const periodStats=activeTimeframe==='all'?allStats:(activeTimeframe==='taxYear'?taxYearStats:computeStats(weeksMap,{timeframe:activeTimeframe,breakFor:breakFn,now,payHistory}));
   const badges=evaluateMilestones(allStats);
   checkNewUnlocks(badges);
 
   let authUser=user;
   try{authUser=localStorage.getItem(AUTH_KEY)||user}catch(_){}
-  const payInfo=computePeriodPay(weeksMap,activeTimeframe,authUser,root.MDSPay,breakFn,now);
-  const taxYearPay=activeTimeframe==='taxYear'?payInfo:computePeriodPay(weeksMap,'taxYear',authUser,root.MDSPay,breakFn,now);
+  const payInfo=computePeriodPay(weeksMap,activeTimeframe,authUser,root.MDSPay,breakFn,now,payHistory);
+  const taxYearPay=activeTimeframe==='taxYear'?payInfo:computePeriodPay(weeksMap,'taxYear',authUser,root.MDSPay,breakFn,now,payHistory);
 
   const prefs=readPrefs();
   const unlockedCount=badges.filter(b=>b.unlocked).length;
@@ -1253,7 +1297,7 @@
      if($('sectionSelect').value==='milestones')root.switchSection('milestones');
      else{
       const weeksMap=readWeeksMap();
-      checkNewUnlocks(evaluateMilestones(computeStats(weeksMap,{timeframe:'all'})));
+      checkNewUnlocks(evaluateMilestones(computeStats(weeksMap,{timeframe:'all',payHistory:readPayHistory()})));
      }
     }
    };
@@ -1264,7 +1308,7 @@
    if(id==='addBtn'||id==='saveEditBtn'){
     setTimeout(()=>{
      const weeksMap=readWeeksMap();
-     checkNewUnlocks(evaluateMilestones(computeStats(weeksMap,{timeframe:'all'})));
+     checkNewUnlocks(evaluateMilestones(computeStats(weeksMap,{timeframe:'all',payHistory:readPayHistory()})));
      renderHolidayTracker();
      if(!panel.hidden)render();
     },120);

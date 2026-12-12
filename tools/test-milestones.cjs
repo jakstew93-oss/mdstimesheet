@@ -90,4 +90,17 @@ assert.strictEqual(ms.driverRank(0), 'Fresh on Site');
 assert.strictEqual(ms.driverRank(7), 'Road Veteran');
 assert.strictEqual(ms.driverRank(15), 'Site Legend');
 
+// Pay History merge (non-overlapping older week included; overlapping week ignored)
+const withHist = ms.computeStats(weeks, {
+  timeframe: 'all',
+  now: new Date('2026-05-01T12:00:00'),
+  payHistory: [
+    { week: '2026-04-05', grossMins: 2700, breakMins: 150, afterMins: 2550 }, // 42.5h new week -> extends streak to 5!
+    { week: '2026-04-12', grossMins: 9999, breakMins: 0, afterMins: 9999 },   // already in weeks -> must not double-count
+  ],
+});
+assert.strictEqual(withHist.weeksLogged, 5, 'Should include non-overlapping payHistory week');
+assert.strictEqual(withHist.bestStreak, 5, 'Should extend consecutive streak with payHistory week');
+assert.strictEqual(withHist.paidMins, all.paidMins + 2550, 'Should add payHistory afterMins without double-counting');
+
 console.log('test-milestones.cjs: all assertions passed');
