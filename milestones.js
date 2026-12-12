@@ -411,12 +411,95 @@
   };
  }
 
+ // Estimate holiday pay using UK 52-week average reference period (falling back to base holidayHours * rate).
+ function computeHolidayPayEstimate(weeksMap,payHistory,user,payApi,breakFor){
+  if(!payApi||!user)return null;
+  let pref=null,savedText=null;
+  try{
+   pref=localStorage.getItem('mds_pay_estimate');
+   savedText=localStorage.getItem(payApi.settingsKey(user));
+  }catch(_){}
+  if(pref==='off')return null;
+  if(pref!=='on'){
+   const allowed=Array.isArray(root.MDS_CONFIG?.features?.payEstimate)?root.MDS_CONFIG.features.payEstimate:payApi.ALLOWED_USERS;
+   if(!Array.isArray(allowed)||!allowed.includes(user))return null;
+  }
+  if(payApi.needsRate(user,savedText))return null;
+  let saved={};
+  try{saved=JSON.parse(savedText||'{}')||{}}catch(_){}
+  const settings=payApi.clean(saved);
+
+  const baseDailyGross=Math.round((settings.holidayHours*settings.rate)*100)/100;
+  const weekGrosses=[];
+  const seen=new Set();
+
+  Object.entries(weeksMap||{}).sort(([a],[b])=>b.localeCompare(a)).forEach(([wk,bucket])=>{
+   const list=Array.isArray(bucket?.entries)?bucket.entries:[];
+   if(!list.length)return;
+   const est=payApi.estimate(list,settings,breakFor);
+   if(est&&est.gross>0){
+    weekGrosses.push({week:wk,gross:est.gross});
+    seen.add(wk);
+   }
+  });
+  (Array.isArray(payHistory)?payHistory:[]).forEach(h=>{
+   const wk=String(h?.week||'').trim();
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(wk)||seen.has(wk))return;
+   const mins=Number.isFinite(Number(h.afterMins))?Number(h.afterMins):Number(h.grossMins);
+   if(!Number.isFinite(mins)||mins<=0)return;
+   seen.add(wk);
+   weekGrosses.push({week:wk,gross:Math.round(((mins/60)*settings.rate)*100)/100});
+  });
+
+  weekGrosses.sort((a,b)=>b.week.localeCompare(a.week));
+  const refWeeks=weekGrosses.slice(0,52);
+  const weeksUsed=refWeeks.length;
+  const avgWeeklyGross=weeksUsed?refWeeks.reduce((s,w)=>s+w.gross,0)/weeksUsed:baseDailyGross*5;
+  const avgDailyGross=Math.round((avgWeeklyGross/5)*100)/100;
+  const dailyGross=Math.max(baseDailyGross,avgDailyGross);
+  const usingAverage=weeksUsed>0&&avgDailyGross>baseDailyGross;
+
+  function netForWeekGross(wkGross){
+   const g=Math.max(0,Number(wkGross)||0);
+   const pension=typeof payApi.weeklyPension==='function'?payApi.weeklyPension(g,settings):0;
+   const tax=typeof payApi.weeklyTax==='function'?payApi.weeklyTax(g-(settings.pensionBeforeTax?pension:0),settings.taxCode):0;
+   const ni=typeof payApi.weeklyNI==='function'?payApi.weeklyNI(g):0;
+   return Math.max(0,Math.round((g-tax-ni-pension)*100)/100);
+  }
+
+  // Estimate gross & take-home for N holiday working days (pro-rating a full 5-day holiday week's effective net rate).
+  const fullWeekGross=Math.round((dailyGross*5)*100)/100;
+  const fullWeekTakeHome=netForWeekGross(fullWeekGross);
+  const dailyTakeHome=Math.round((fullWeekTakeHome/5)*100)/100;
+
+  function forDays(days){
+   const d=Math.max(0,Number(days)||0);
+   return {
+    days:d,
+    gross:Math.round((dailyGross*d)*100)/100,
+    takeHome:Math.round((dailyTakeHome*d)*100)/100
+   };
+  }
+
+  return {
+   baseDailyGross,
+   dailyGross,
+   dailyTakeHome,
+   fullWeekGross,
+   fullWeekTakeHome,
+   weeksUsed,
+   usingAverage,
+   forDays
+  };
+ }
+
  const api={
   MILESTONES,
   computeStats,
   entryTravelSplit,
   evaluateMilestones,
   computePeriodPay,
+  computeHolidayPayEstimate,
   driverRank,
   ukTaxYearBounds,
   formatHours,
@@ -1129,12 +1212,28 @@
   const bal=computeHolidayBalance(weeksMap,prefs,now);
   const holBarClass=bal.pct>=90?'is-warn':'';
 
+  const breakFn=typeof root.calcBreakMins==='function'?root.calcBreakMins:defaultBreakFor;
+  let authUser=currentUser();
+  try{authUser=localStorage.getItem(AUTH_KEY)||authUser}catch(_){}
+  const holPay=computeHolidayPayEstimate(weeksMap,readPayHistory(),authUser,root.MDSPay,breakFn);
+
   // Live preview of dates currently typed in the Holiday Form
   const formFrom=$('holidayFrom')?.value||'';
   const formTo=$('holidayTo')?.value||'';
   const pendingDays=expandWorkingDays(formFrom,formTo).length;
+  const reqPay=pendingDays>0&&holPay?holPay.forDays(pendingDays):null;
   const previewHtml=pendingDays>0
-   ?`<div class="ms-hol-preview">This request: ${pendingDays} working day${pendingDays===1?'':'s'} &rarr; ${Math.max(0,Math.round((bal.remaining-pendingDays)*10)/10)} left after</div>`
+   ?`<div class="ms-hol-preview">This request: ${pendingDays} working day${pendingDays===1?'':'s'} &rarr; ${Math.max(0,Math.round((bal.remaining-pendingDays)*10)/10)} left after${reqPay?` · Est. ~${formatGBP(reqPay.takeHome)} take-home (${formatGBP(reqPay.gross)} gross)`:''}</div>`
+   :'';
+
+  const remPay=holPay?holPay.forDays(bal.remaining):null;
+  const holPayHtml=holPay
+   ?`<div class="ms-hol-pay-box">
+      <div class="ms-hol-pay-row"><span>Est. holiday pay / day</span><strong>~${formatGBP(holPay.dailyTakeHome)} net (${formatGBP(holPay.dailyGross)} gross)</strong></div>
+      <div class="ms-hol-pay-row"><span>Est. 1 week off (5 days)</span><strong>~${formatGBP(holPay.fullWeekTakeHome)} net (${formatGBP(holPay.fullWeekGross)} gross)</strong></div>
+      ${remPay&&bal.remaining>0?`<div class="ms-hol-pay-row"><span>Remaining ${bal.remaining}d value</span><strong>~${formatGBP(remPay.takeHome)} net (${formatGBP(remPay.gross)} gross)</strong></div>`:''}
+      <div class="ms-hol-pay-note">${holPay.usingAverage?`Close guess using your ${holPay.weeksUsed}-wk average (UK 52-wk reference rule).`:'Close guess based on your standard holiday hours & hourly rate.'}</div>
+     </div>`
    :'';
 
   const bookedHtml=bal.activeBooked.length
@@ -1154,6 +1253,7 @@
      <div class="ms-progress-fill ${holBarClass}" style="width:${bal.pct}%"></div>
     </div>
     ${previewHtml}
+    ${holPayHtml}
     ${bookedHtml}
     ${editingHoliday?`<div class="ms-inline-form">
      <div class="ms-hol-fields">

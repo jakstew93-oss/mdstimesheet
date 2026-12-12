@@ -103,4 +103,12 @@ assert.strictEqual(withHist.weeksLogged, 5, 'Should include non-overlapping payH
 assert.strictEqual(withHist.bestStreak, 5, 'Should extend consecutive streak with payHistory week');
 assert.strictEqual(withHist.paidMins, all.paidMins + 2550, 'Should add payHistory afterMins without double-counting');
 
+// Holiday pay estimate using MDSPay
+const payApi = require('../pay-estimate.js');
+const holPay = ms.computeHolidayPayEstimate(weeks, [{ week: '2026-04-05', afterMins: 2700 }], 'Jak Stewart', payApi);
+assert.ok(holPay && holPay.dailyGross >= holPay.baseDailyGross, 'Holiday daily gross should be at least base rate');
+assert.ok(holPay.fullWeekTakeHome > 0 && holPay.fullWeekTakeHome < holPay.fullWeekGross, 'Take-home should be positive and below gross');
+const fiveDays = holPay.forDays(5);
+assert.strictEqual(fiveDays.gross, holPay.fullWeekGross);
+
 console.log('test-milestones.cjs: all assertions passed');
