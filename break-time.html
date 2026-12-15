@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Break Time • MDS Pool</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f5f3df;background:radial-gradient(ellipse at center,#173640,#07151f 76%);font:14px system-ui,sans-serif;user-select:none;overscroll-behavior:none}
+main{height:100dvh;min-height:460px;max-width:1150px;margin:auto;padding:8px 12px max(9px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:7px}
+header,footer,section,button,nav{display:flex;align-items:center;gap:7px}header,section{justify-content:space-between}
+button{justify-content:center;background:#182d39;color:inherit;border:1px solid #40505a;padding:0 11px;height:38px;border-radius:10px;font:700 13px system-ui;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.5;cursor:default}button:active{transform:translateY(1px)}
+.on,#shoot{background:#ffcf63;color:#151e26;border-color:#ffe09a}
+h1{margin:0;font:italic 1000 clamp(17px,4.9vw,26px) Arial;letter-spacing:-1px;white-space:nowrap}em,small,#wins{color:#ffcf63}
+section button{flex:1;height:61px;justify-content:start;text-align:left;padding:4px 8px;overflow:hidden}
+img{width:42px;height:42px;object-fit:contain;background:#315064;border-radius:8px;image-rendering:pixelated}
+.turn{border-color:#71ecbf;background:#173e40}small{display:block;font: bold 10px monospace;letter-spacing:1px}i{display:inline-block;width:8px;height:9px;border-radius:100%;margin:3px 2px 0 0}
+#arena{position:relative;flex:1;min-height:0}canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#status{text-align:center;font-weight:600;font-size:13px;color:#a1f2d9;min-height:18px}
+footer{justify-content:center}label{flex:1;max-width:380px;font-size:12px;font-weight:bold}input{width:100%;accent-color:#ffcf63;margin:0;height:24px;display:block}
+#shoot{height:46px;min-width:85px;font-size:15px}dialog{background:#102733;color:inherit;border:1px solid #53727b;border-radius:18px;width:min(94%,390px);padding:18px;max-height:95dvh}
+dialog::backdrop{background:#020d18c9}dialog button{width:100%;margin:7px 0;height:48px}h2{margin:5px 0;color:#ffd37c}p{line-height:1.5}#list{display:grid;grid-template-columns:1fr 1fr;gap:6px}#list button{margin:0;padding:3px}
+@media(max-height:530px) and (orientation:landscape){main{display:grid;grid-template-columns:1fr 185px;grid-template-rows:auto 1fr auto auto;min-height:310px;padding:5px}#arena{grid-row:1/5;grid-column:1}header,section{flex-wrap:wrap;justify-content:center}h1{display:none}section{align-content:center}section button{min-width:140px;height:46px}footer{flex-wrap:wrap}label{min-width:100%}button{padding:0 8px}#shoot{min-width:70px;height:38px}#wins{display:none}}
+@media(max-width:390px){button{padding:0 7px}main{padding-inline:6px}header,nav{gap:4px}section button{font-size:12px}img{width:36px;height:36px}}
+</style>
+<main>
+<header><h1>BREAK <em>TIME</em></h1><nav><button id=guide class=on>Guide</button><button id=view>3D</button><button id=cues>Cues</button><button id=menu aria-label="Match menu">☰</button></nav></header>
+<section><button id=home></button><small id=wins></small><button id=away></button></section>
+<div id=arena><canvas id=felt aria-label="Pool table. Tap to aim or drag to adjust."></canvas></div>
+<div role=status id=status></div>
+<footer><label>POWER &nbsp; <output id=pct></output><input type=range id=power min=5 max=100 value=92></label><button id=left aria-label="Turn left">◀</button><button id=right aria-label="Turn right">▶</button><button id=shoot>SHOOT</button></footer>
+</main>
+<dialog id=panel><div id=body></div><button id=close>Close</button></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), canvas=$('felt'),ctx=canvas.getContext('2d');
+const faces={"Jak Stewart":"driver-avatars/jak-stewart-black-shirt.png","Tobi Culver":"driver-avatars/tobi-culver.png","Ash Kemp":"driver-avatars/ash-kemp-black-shirt.png","Martyn Evans":"driver-avatars/martyn-evans.png","Oliver Spicer":"driver-avatars/oliver-spicer-black-shirt.png","Luke Chambers":"driver-avatars/luke-chambers-black-shirt.png","Cody Slack":"driver-avatars/cody-slack-black-shirt.png","Matthew Heath":"driver-avatars/matthew-heath-black-shirt.png"}, names=Object.keys(faces);
+function read(key){try{return localStorage.getItem(key)}catch{return null}}
+const account=read('ts_auth_user')||'guest',key='mds.pool.v1.'+account;
+let profile={wins:0,cue:0,me:faces[account]?account:names[0]};
+try{Object.assign(profile,JSON.parse(read(key)))}catch{}
+function save(){try{localStorage.setItem(key,JSON.stringify(profile))}catch{$('wins').title='Session only'}}
+let rival=profile.me!== 'Cody Slack'?'Cody Slack':names.find(n=>n!==profile.me);
+const sticks=[['Club ash',0,'#88422b'],['Live wire',1,'#12cbb2'],['Hot works',3,'#ff4049'],['Ultraviolet',5,'#a973ff'],['Gold standard',10,'#ffc328'],['Midnight ice',20,'#58bcff']];
+const W=480,H=960,R=13.5,holes=[0,H/2,H].flatMap(y=>[0,W].map(x=>({x,y}))),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const colours=['#fcf9ed','#ed293c','#ffcb26','#18202d'];
+let balls,angle,turn,rolling,result,shot,preview,aiTimer,tilt=false,guide=true,wide,scale,cx,cy,dirty=true;
+function ball(x,y,k){return {x,y,k,u:0,v:0,out:false}}
+function rack(){
+ clearTimeout(aiTimer);result='';turn=0;rolling=false;angle=-Math.PI/2;
+ balls=[ball(240,735,0)];
+ let layout=[1,2,1,1,3,2,2,1,2,1,1,2,2,1,2];
+ for(let i=0;i<5;i++)for(let j=0;j<=i;j++)balls.push(ball(240+(j-i/2)*27.15,306-i*23.52,layout.shift()));
+ $('power').value=92;refresh('Tap to aim • Set power and shoot');
+}
+function remaining(k,b=balls){return b.filter(o=>!o.out&&o.k===k).length}
+function refresh(message){
+ $('status').textContent=message;
+ $('wins').textContent=profile.wins+' WIN'+(profile.wins===1?'':'S');
+ [profile.me,rival].forEach((name,i)=>{
+ const b=$(i?'away':'home'),n=remaining(i+1);
+ b.className=turn===i&&!result?'turn':'';
+ b.innerHTML='<img alt="" src="'+faces[name]+'"><span><small>'+(i?'CPU':'YOU')+' · '+(n?i?'YELLOW':'RED':'BLACK')+'</small>'+name.split(' ')[0]+'<br>'+(n?('<i style="background:'+colours[i+1]+'"></i>').repeat(n):'⑧')+'</span>';
+ b.disabled=rolling||!!turn;
+ });
+ for(let id of ['shoot','power','left','right'])$(id).disabled=rolling||!!turn||!!result;
+ $('shoot').style.background=profile.cue?sticks[profile.cue][2]:'';
+ invalidate();
+}
+function invalidate(){preview=null;dirty=true;$('pct').textContent=$('power').value+'%'}
+const dt=1/240;
+function launch(b,a,p){
+ let speed=p*16;
+ b[0].u=Math.cos(a)*speed;b[0].v=Math.sin(a)*speed;
+ return {first:null,pots:[],target:remaining(turn+1,b)?turn+1:3};
+}
+// Fixed steps keep the preview and the actual break identical.
+function step(b,s){
+ let moving=false;
+ for(const o of b){
+  if(o.out||(!o.u&&!o.v))continue;
+  o.x+=o.u*dt;o.y+=o.v*dt;
+  if(holes.some(h=>dist(o,h)<(h.y===480?26:30))){
+   o.out=true;s.pots.push(o.k);continue;
+  }
+  for(const [x,v,max] of axes){
+   if(o[x]<R||o[x]>max-R){
+    o[x]=Math.max(R,Math.min(max-R,o[x]));o[v]*=-.81;
+   }
+  }
+  const f=Math.max(0,1-190*dt/Math.hypot(o.u,o.v));
+  o.u*=f;o.v*=f;if(f)moving=true;
+ }
+ for(let i=0;i<b.length;i++){
+  let a=b[i];if(a.out)continue;
+  for(let j=i+1;j<b.length;j++){
+   let c=b[j];if(c.out)continue;
+   let x=c.x-a.x,y=c.y-a.y,d=x*x+y*y;if(d>=4*R*R||!d)continue;
+   d=Math.sqrt(d);x/=d;y/=d;
+   let t=(2*R-d)/2;
+   a.x-=t*x;a.y-=t*y;c.x+=t*x;c.y+=t*y;
+   let q=((a.u-c.u)*x+(a.v-c.v)*y)*.98;
+   if(q<=0)continue;
+   if(!i&&s.first===null)s.first=j;
+   a.u-=q*x;a.v-=q*y;c.u+=q*x;c.v+=q*y;
+  }
+ }
+ return moving;
+}
+const axes=[['x','u',W],['y','v',H]];
+function predict(){
+ let b=balls.map(o=>({...o})),s=launch(b,angle,+$('power').value),paths=b.map(o=>[[o.x,o.y]]);
+ for(let t=0;t<2200;t++){
+  let moving=step(b,s);
+  if(t%4===0||!moving)for(let i of [0,s.first])if(i!==null)paths[i].push([b[i].x,b[i].y]);
+  if(!moving)break;
+ }
+ return [0,s.first].filter(i=>i!==null).map(i=>({path:paths[i],o:b[i]}));
+}
+function fire(a,p){
+ rolling=true;shot=launch(balls,a,p);refresh(turn?'Crew shot…':'Balls rolling…');
+}
+function finish(){
+ rolling=false;
+ const scratch=shot.pots.includes(0),foul=scratch||balls[shot.first]?.k!==shot.target;
+ if(shot.pots.includes(3)){
+  const won=(shot.target===3&&!foul)!==!!turn;
+  let extra=shot.target!==3?'Early black. ':scratch?'White went in too. ':foul?'Wrong first contact. ':'';
+  if(won){profile.wins++;save();let prize=sticks.find(c=>c[1]===profile.wins);if(prize)extra+=prize[0]+' unlocked!'}
+  result=won?'You won!':rival.split(' ')[0]+' wins';
+  refresh(result);show(result,extra+' '+profile.wins+' wins on this device.');option('Play again',rack);option('Cue collection',collection);return;
+ }
+ if(scratch){
+  for(let y=735;y>40;y-=32){
+   let o=ball(240,y,0);if(balls.slice(1).every(c=>c.out||dist(o,c)>2*R)){balls[0]=o;break}
+  }
+ }
+ if(foul||!shot.pots.includes(turn+1))turn=1-turn;
+ angle=choose(false).a;
+ refresh((scratch?'White potted • ':foul?'Foul • ':'')+(turn?rival.split(' ')[0]+' is aiming…':'Your shot • '+(remaining(1)?'Reds':'Black')));
+ if(turn)aiTimer=setTimeout(cpu,1050);
+}
+function choose(smart){
+ const q=balls[0],k=remaining(turn+1)?turn+1:3;
+ let best={cost:Infinity};
+ function clear(a,b,skip){
+  let x=b.x-a.x,y=b.y-a.y;
+  return balls.every(c=>{
+   if(c.out||c===q||c===skip)return true;
+   let t=Math.max(0,Math.min(1,((c.x-a.x)*x+(c.y-a.y)*y)/(x*x+y*y||1)));
+   return Math.hypot(a.x+t*x-c.x,a.y+t*y-c.y)>2*R;
+  });
+ }
+ for(let o of balls)if(o.k===k&&!o.out){
+  let cost=dist(q,o)+(clear(q,o,o)?2000:4000);
+  if(cost<best.cost)best={cost,a:Math.atan2(o.y-q.y,o.x-q.x),p:58};
+  if(!smart)continue;
+  for(let h of holes){
+   let d=dist(o,h),x=(h.x-o.x)/d,y=(h.y-o.y)/d,g={x:o.x-2*R*x,y:o.y-2*R*y};
+   let l=dist(q,g),cos=((g.x-q.x)*x+(g.y-q.y)*y)/l;
+   if(cos<.42||g.x<R||g.y<R||g.x>W-R||g.y>H-R||!clear(q,g,o)||!clear(o,h,o))continue;
+   let score=l+d+450*(1-cos);
+   if(score<best.cost)best={cost:score,a:Math.atan2(g.y-q.y,g.x-q.x),p:Math.min(89,Math.sqrt(380*(l+d/cos**2))/16+10)};
+  }
+ }
+ return best;
+}
+function cpu(){if($('panel').open){aiTimer=setTimeout(cpu,350);return}let m=choose(true);fire(m.a+(Math.random()-.5)*.045,m.p)}
+
+// Project the table plane and raised objects through the same camera.
+function proj(x,y,z=0){
+ let X=wide?480-y:x-240,Y=wide?x-240:y-480;
+ let f=scale/(1-(tilt?Y*.00049+z*.00056:0));
+ return [cx+X*f,cy+(tilt?Y*.75-z*.66:Y)*f,f];
+}
+function resize(){
+ let {width:w,height:h}=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio,2);
+ canvas.width=w*d;canvas.height=h*d;ctx.setTransform(d,0,0,d,0,0);
+ wide=w>h;cx=w/2;cy=h/2;
+ let dx=wide?534:294,dy=wide?294:534;
+ scale=Math.min(w/(dx*2),h/(dy*2));
+ if(tilt){
+  let near=1/(1-dy*.00049),far=1/(1+dy*.00049);
+  scale=Math.min(w/(2*dx*near),h/(.75*dy*(near+far)+22));
+  cy-=scale*(.375*dy*(near-far)+9);
+ }
+ dirty=true;
+}
+function poly(points,fill,line,width=1){
+ ctx.beginPath();for(let p of points){let [x,y]=proj(...p);ctx.lineTo(x,y)}
+ if(fill){ctx.closePath();ctx.fillStyle=fill;ctx.fill()}
+ if(line){ctx.lineWidth=width*scale;ctx.strokeStyle=line;ctx.stroke()}
+}
+function ring(x,y,r,fill,line,z=0){
+ let [a,b,f]=proj(x,y,z);ctx.beginPath();ctx.ellipse(a,b,r*f,r*f*(tilt?.75:1),0,0,7);
+ if(fill){ctx.fillStyle=fill;ctx.fill()}
+ if(line){ctx.strokeStyle=line;ctx.lineWidth=2*f;ctx.stroke()}
+}
+function frame(m,z,color,edge){
+ let pts=[];
+ for(let [x,y,a] of [[W,0,-90],[W,H,0],[0,H,90],[0,0,180]])
+ for(let i=0;i<=9;i++){let t=(a+i*10)*Math.PI/180;pts.push([x+m*Math.cos(t),y+m*Math.sin(t),z])}
+ poly(pts,color,edge,2);
+}
+function table(){
+ if(tilt){for(let i=-33;i<0;i+=2)frame(47,i,i===-25?'#a37545':'#15232a');}
+ frame(47,0,'#18232a','#758089');frame(42,0,'#583624','#211b18');
+ frame(38,0,'#75452d','#976443');frame(26,0,'#22262b','#efbf72');
+ frame(21,0,'#095242','#15232a');
+ let g=ctx.createRadialGradient(cx,cy,0,cx,cy,560*scale);
+ g.addColorStop(0,'#148673');g.addColorStop(1,'#075749');
+ frame(1,0,g,'#31a288');
+ poly([[0,735],[480,735]],null,'#ffffff55',1.6);
+ ring(240,306,4,'#ffffff77');
+ for(let i=1;i<8;i++)for(let x of [-33,513])if(i!==4)ring(x,i*120,3.4,'#ffe0a0');
+ for(let i=1;i<4;i++)for(let y of [-33,993])ring(i*120,y,3.4,'#ffe0a0');
+ for(let h of holes){
+  ring(h.x,h.y,32,'#1a2526','#bd9361');ring(h.x,h.y,27,'#03090c','#090f10');
+ }
+}
+function sphere(o){
+ let [x,y,f]=proj(o.x,o.y,R),r=R*f;
+ let g=ctx.createRadialGradient(x-r*.36,y-r*.46,0,x,y,r);
+ g.addColorStop(0,'white');g.addColorStop(.21,colours[o.k]);g.addColorStop(.56,colours[o.k]);g.addColorStop(1,['#92989f','#830823','#aa5400','#02050a'][o.k]);
+ ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=g;ctx.fill();
+ if(o.k===3){
+  ctx.fillStyle='white';ctx.beginPath();ctx.arc(x,y,.56*r,0,7);ctx.fill();
+  ctx.fillStyle='black';ctx.font='bold '+r+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('8',x,y);
+ }
+}
+function aim(){
+ let q=balls[0],x=Math.cos(angle),y=Math.sin(angle);
+ if(guide){
+  preview??=predict();
+  for(let {path,o} of preview){
+   let c=o.k?['','#ff8f99','#ffda55','#b1d3ff'][o.k]:'#ffffff';
+   ctx.setLineDash([7*scale,6*scale]);poly(path,null,c,2.7);ctx.setLineDash([]);
+   ring(o.x,o.y,R,c+'37',c);
+   if(o.out)ring(o.x,o.y,22,null,c);
+  }
+ }else poly([[q.x,q.y],[q.x+45*x,q.y+45*y]],null,'white',2);
+ let start=19+Number($('power').value)*.24;
+ function point(d,w){return [q.x-x*(start+d)-y*w,q.y-y*(start+d)+x*w,R]}
+ function band(a,b,c){
+  let m=3.7+a*.013,n=3.7+b*.013;poly([point(a,m),point(b,n),point(b,-n),point(a,-m)],c,'#20161288',.8)
+ }
+ band(0,5,'#55c9ff');band(5,15,'white');band(15,76,'#f4cd92');band(76,400,sticks[profile.cue][2]);
+ for(let a of [77,87,145,150,260,272])band(a,a+4,'#ffdc88');
+}
+let last=0,carry=0;
+function paint(now){
+ if(rolling){
+  carry+=Math.min(.05,(now-last)/1000);
+  while(carry>=dt){carry-=dt;if(!step(balls,shot)){carry=0;finish();break}}
+  dirty=true;
+ }
+ last=now;
+ if(dirty){
+  ctx.clearRect(0,0,canvas.width,canvas.height);table();
+  if(!turn&&!rolling&&!result)aim();
+  let visible=balls.filter(o=>!o.out).sort((a,b)=>wide?a.x-b.x:a.y-b.y);
+  visible.forEach(o=>ring(o.x+2,o.y+3,14,'#001a1b80'));visible.forEach(sphere);dirty=false;
+ }
+ requestAnimationFrame(paint);
+}
+function aimAt(e){
+ if(turn||result||rolling)return;
+ let rect=canvas.getBoundingClientRect(),u=(e.clientX-rect.left-cx)/scale,v=(e.clientY-rect.top-cy)/scale;
+ let y=tilt?v/(.75+.00049*v):v,x=tilt?u*(1-.00049*y):u;
+ let dx=(wide?y:x)+240-balls[0].x,dy=(wide?-x:y)+480-balls[0].y;
+ if(Math.hypot(dx,dy)>5){angle=Math.atan2(dy,dx);invalidate()}
+}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);aimAt(e)};
+canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))aimAt(e)};
+$('power').oninput=invalidate;
+$('left').onclick=()=>{angle-=.004;invalidate()};
+$('right').onclick=()=>{angle+=.004;invalidate()};
+$('shoot').onclick=()=>fire(angle,+$('power').value);
+$('view').onclick=()=>{tilt=!tilt;$('view').classList.toggle('on',tilt);$('view').textContent=tilt?'2D':'3D';resize()};
+$('guide').onclick=()=>{guide=!guide;$('guide').classList.toggle('on',guide);invalidate()};
+function show(title,desc){
+ $('body').replaceChildren();
+ let h=document.createElement('h2'),p=document.createElement('p');h.textContent=title;p.textContent=desc;
+ $('body').append(h,p);$('panel').showModal();
+}
+function option(label,fn,parent=$('body')){
+ let b=document.createElement('button');b.textContent=label;b.onclick=()=>{$('panel').close();fn()};parent.append(b);return b;
+}
+$('close').onclick=()=>$('panel').close();
+function collection(){
+ show('Cue collection',profile.wins+' wins • Progress saves on this device. All cues play the same.');
+ sticks.forEach(([name,n,color],i)=>{
+  let locked=profile.wins<n;
+  let b=option(name+'   ·   '+(locked?n+(n===1?' win':' wins'):i===profile.cue?'Equipped':'Equip'),()=>{profile.cue=i;save();dirty=true;$('shoot').style.background=i?color:''});
+  b.disabled=locked;b.style.borderLeft='14px solid '+color;
+ });
+}
+$('cues').onclick=collection;
+function select(cpu){
+ show(cpu?'Choose opponent':'Choose your face','Changing players starts a new rack.');
+ let grid=document.createElement('div');grid.id='list';$('body').append(grid);
+ for(let n of names){
+  let b=option(n.split(' ')[0],()=>{
+   if(cpu)rival=n;else{if(n===rival)rival=profile.me;profile.me=n;save()}rack();
+  },grid);
+  let img=new Image();img.src=faces[n];b.prepend(img);b.disabled=cpu&&n===profile.me;
+ }
+}
+$('home').onclick=()=>select(false);$('away').onclick=()=>select(true);
+$('menu').onclick=()=>{
+ show('Break Time','Clear your reds, then pot the black on a separate shot. Hit your colour first. Potting yours keeps your turn. A miss, wrong first hit or white in a pocket passes play. A foul on a potted black loses the rack.');
+ let p=document.createElement('p');p.textContent='Tap or drag to aim. Arrows fine-tune. The dotted lines and rings predict the white and first ball hit at the selected power. Tap a portrait to change players.';$('body').append(p);
+ option('New rack',rack);option('Choose your face',()=>select(false));option('Choose opponent',()=>select(true));
+};
+new ResizeObserver(resize).observe(canvas);resize();rack();requestAnimationFrame(paint);
+</script></html>
