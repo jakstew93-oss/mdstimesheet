@@ -38,7 +38,7 @@ let profile={wins:0,cue:0,me:faces[account]?account:names[0]};
 try{Object.assign(profile,JSON.parse(read(key)))}catch{}
 function save(){try{localStorage.setItem(key,JSON.stringify(profile))}catch{$('wins').title='Session only'}}
 let rival=profile.me!== 'Cody Slack'?'Cody Slack':names.find(n=>n!==profile.me);
-const sticks=[['Club ash',0,'#88422b'],['Live wire',1,'#12cbb2'],['Hot works',3,'#ff4049'],['Ultraviolet',5,'#a973ff'],['Gold standard',10,'#ffc328'],['Midnight ice',20,'#58bcff']];
+const sticks=[['Club ash',0,'#88422b'],['Live wire',1,'#12cbb2'],['Hot works',3,'#ff4049'],['Ultraviolet',5,'#a973ff'],['Gold standard',10,'#ffc328'],['Midnight ice',20,'#58bcff'],['Greggs sausage roll',25,'#ffb633']];
 const W=480,H=960,R=13.5,holes=[0,H/2,H].flatMap(y=>[0,W].map(x=>({x,y}))),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const colours=['#fcf9ed','#ed293c','#ffcb26','#18202d'];
 let balls,angle,turn,rolling,result,shot,preview,aiTimer,tilt=false,guide=true,wide,scale,cx,cy,dirty=true;
@@ -225,6 +225,31 @@ function sphere(o){
   ctx.fillStyle='black';ctx.font='bold '+r+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('8',x,y);
  }
 }
+// Draw the pastry in cue coordinates for both the table and the locker.
+function sausageRoll(point,draw){
+ function strip(a,b,l,r,colour){
+  draw([point(a,l),point(b,l),point(b,r),point(a,r)],colour);
+ }
+ function oval(d,r,w,c){
+  draw(Array.from({length:24},(_,i)=>point(d+r*Math.cos(i*Math.PI/12),w*Math.sin(i*Math.PI/12))),c);
+ }
+ oval(350,10,21,'#743415');
+ strip(10,350,-21,21,'#783615');
+ strip(10,350,-20,19,'#b45a18');
+ strip(10,350,-18,15,'#e59329');
+ strip(10,350,-14,9,'#ffc559');
+ strip(10,350,-12,-8,'#ffe194');
+ for(let i=22;i<349;i+=21){
+  draw([point(i-6,-17),point(i+7,16),point(i+11,13),point(i,-16)],'#aa4b11');
+  draw([point(i,-16),point(i+11,13),point(i+6,-9)],'#fff1b8');
+  strip(i,i+8,16,18,'#ffbd55');
+ }
+ oval(10,10,21,'#ffcc71');oval(9,8,17,'#ffe8b0');oval(8,6,13,'#8e4424');oval(7,4,10,'#bd7450');
+ // Blue sleeve with yellow squares and a white cuff.
+ strip(98,230,-23,23,'#063261');strip(98,230,-22,18,'#0065aa');
+ strip(98,105,-23,23,'#fffcea');strip(224,230,-23,23,'#fffcea');
+ for(let d of [115,129,188,202])for(let w of [-13,1])strip(d,d+11,w,w+11,'#ffcb26');
+}
 function aim(){
  let q=balls[0],x=Math.cos(angle),y=Math.sin(angle);
  if(guide){
@@ -241,6 +266,7 @@ function aim(){
  function band(a,b,c){
   let m=3.7+a*.013,n=3.7+b*.013;poly([point(a,m),point(b,n),point(b,-n),point(a,-m)],c,'#20161288',.8)
  }
+ if(profile.cue===6){sausageRoll(point,poly);return}
  band(0,5,'#55c9ff');band(5,15,'white');band(15,76,'#f4cd92');band(76,400,sticks[profile.cue][2]);
  for(let a of [77,87,145,150,260,272])band(a,a+4,'#ffdc88');
 }
@@ -289,6 +315,17 @@ function collection(){
  sticks.forEach(([name,n,color],i)=>{
   let locked=profile.wins<n;
   let b=option(name+'   ·   '+(locked?n+(n===1?' win':' wins'):i===profile.cue?'Equipped':'Equip'),()=>{profile.cue=i;save();dirty=true;$('shoot').style.background=i?color:''});
+  if(i===6){
+   b.style.flexWrap='wrap';b.style.height='82px';b.style.opacity=1;
+   b.style.color=locked?'#ffe1a3':'white';
+   const sample=document.createElement('canvas');
+   sample.width=730;sample.height=100;sample.style.cssText='width:90%;height:37px;object-fit:contain';
+   const brush=sample.getContext('2d');
+   sausageRoll((d,w)=>[5+d*2,50+w*2],(points,c)=>{
+    brush.beginPath();for(let p of points)brush.lineTo(...p);brush.closePath();brush.fillStyle=c;brush.fill();
+   });
+   b.prepend(sample);b.style.borderColor=color;
+  }
   b.disabled=locked;b.style.borderLeft='14px solid '+color;
  });
 }
