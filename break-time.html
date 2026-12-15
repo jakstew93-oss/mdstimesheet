@@ -41,7 +41,7 @@ let rival=profile.me!== 'Cody Slack'?'Cody Slack':names.find(n=>n!==profile.me);
 const sticks=[['Club ash',0,'#88422b'],['Live wire',1,'#12cbb2'],['Hot works',3,'#ff4049'],['Ultraviolet',5,'#a973ff'],['Gold standard',10,'#ffc328'],['Midnight ice',20,'#58bcff'],['Greggs sausage roll',25,'#ffb633']];
 const W=480,H=960,R=13.5,holes=[0,H/2,H].flatMap(y=>[0,W].map(x=>({x,y}))),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const colours=['#fcf9ed','#ed293c','#ffcb26','#18202d'];
-let balls,angle,turn,rolling,result,shot,preview,aiTimer,tilt=false,guide=true,wide,scale,cx,cy,dirty=true;
+let balls,angle,turn,rolling,result,shot,aiTimer,tilt=false,guide=true,wide,scale,cx,cy,dirty=true;
 function ball(x,y,k){return {x,y,k,u:0,v:0,out:false}}
 function rack(){
  clearTimeout(aiTimer);result='';turn=0;rolling=false;angle=-Math.PI/2;
@@ -64,14 +64,14 @@ function refresh(message){
  $('shoot').style.background=profile.cue?sticks[profile.cue][2]:'';
  invalidate();
 }
-function invalidate(){preview=null;dirty=true;$('pct').textContent=$('power').value+'%'}
+function invalidate(){dirty=true;$('pct').textContent=$('power').value+'%'}
 const dt=1/240;
 function launch(b,a,p){
  let speed=p*16;
  b[0].u=Math.cos(a)*speed;b[0].v=Math.sin(a)*speed;
  return {first:null,pots:[],target:remaining(turn+1,b)?turn+1:3};
 }
-// Fixed steps keep the preview and the actual break identical.
+// Fixed time steps keep collision physics independent of frame rate.
 function step(b,s){
  let moving=false;
  for(const o of b){
@@ -105,14 +105,17 @@ function step(b,s){
  return moving;
 }
 const axes=[['x','u',W],['y','v',H]];
-function predict(){
- let b=balls.map(o=>({...o})),s=launch(b,angle,+$('power').value),paths=b.map(o=>[[o.x,o.y]]);
- for(let t=0;t<2200;t++){
-  let moving=step(b,s);
-  if(t%4===0||!moving)for(let i of [0,s.first])if(i!==null)paths[i].push([b[i].x,b[i].y]);
-  if(!moving)break;
+// A short sight line only. Never trace a rebound or simulate shot power.
+function guideLength(q,x,y){
+ const edge=(p,v,max)=>v>0?(max-R-p)/v:v<0?(R-p)/v:Infinity;
+ let length=Math.min(16*R,edge(q.x,x,W),edge(q.y,y,H));
+ for(const o of balls){
+  if(o===q||o.out)continue;
+  const dx=o.x-q.x,dy=o.y-q.y,along=dx*x+dy*y,side=dx*y-dy*x;
+  if(along<=0||Math.abs(side)>2*R)continue;
+  length=Math.min(length,along-Math.sqrt(4*R*R-side*side));
  }
- return [0,s.first].filter(i=>i!==null).map(i=>({path:paths[i],o:b[i]}));
+ return Math.max(0,length);
 }
 function fire(a,p){
  rolling=true;shot=launch(balls,a,p);refresh(turn?'Crew shot…':'Balls rolling…');
@@ -133,11 +136,11 @@ function finish(){
   }
  }
  if(foul||!shot.pots.includes(turn+1))turn=1-turn;
- angle=choose(false).a;
+ // Keep the player’s chosen direction between visits.
  refresh((scratch?'White potted • ':foul?'Foul • ':'')+(turn?rival.split(' ')[0]+' is aiming…':'Your shot • '+(remaining(1)?'Reds':'Black')));
  if(turn)aiTimer=setTimeout(cpu,1050);
 }
-function choose(smart){
+function chooseCpuShot(){
  const q=balls[0],k=remaining(turn+1)?turn+1:3;
  let best={cost:Infinity};
  function clear(a,b,skip){
@@ -151,7 +154,6 @@ function choose(smart){
  for(let o of balls)if(o.k===k&&!o.out){
   let cost=dist(q,o)+(clear(q,o,o)?2000:4000);
   if(cost<best.cost)best={cost,a:Math.atan2(o.y-q.y,o.x-q.x),p:58};
-  if(!smart)continue;
   for(let h of holes){
    let d=dist(o,h),x=(h.x-o.x)/d,y=(h.y-o.y)/d,g={x:o.x-2*R*x,y:o.y-2*R*y};
    let l=dist(q,g),cos=((g.x-q.x)*x+(g.y-q.y)*y)/l;
@@ -162,7 +164,7 @@ function choose(smart){
  }
  return best;
 }
-function cpu(){if($('panel').open){aiTimer=setTimeout(cpu,350);return}let m=choose(true);fire(m.a+(Math.random()-.5)*.045,m.p)}
+function cpu(){if($('panel').open){aiTimer=setTimeout(cpu,350);return}let m=chooseCpuShot();fire(m.a+(Math.random()-.5)*.045,m.p)}
 
 // Project the table plane and raised objects through the same camera.
 function proj(x,y,z=0){
@@ -253,14 +255,11 @@ function sausageRoll(point,draw){
 function aim(){
  let q=balls[0],x=Math.cos(angle),y=Math.sin(angle);
  if(guide){
-  preview??=predict();
-  for(let {path,o} of preview){
-   let c=o.k?['','#ff8f99','#ffda55','#b1d3ff'][o.k]:'#ffffff';
-   ctx.setLineDash([7*scale,6*scale]);poly(path,null,c,2.7);ctx.setLineDash([]);
-   ring(o.x,o.y,R,c+'37',c);
-   if(o.out)ring(o.x,o.y,22,null,c);
-  }
- }else poly([[q.x,q.y],[q.x+45*x,q.y+45*y]],null,'white',2);
+  const d=guideLength(q,x,y);
+  ctx.setLineDash([6*scale,7*scale]);
+  poly([[q.x,q.y],[q.x+d*x,q.y+d*y]],null,'#ffffffb8',2.3);
+  ctx.setLineDash([]);
+ }
  let start=19+Number($('power').value)*.24;
  function point(d,w){return [q.x-x*(start+d)-y*w,q.y-y*(start+d)+x*w,R]}
  function band(a,b,c){
@@ -343,7 +342,7 @@ function select(cpu){
 $('home').onclick=()=>select(false);$('away').onclick=()=>select(true);
 $('menu').onclick=()=>{
  show('Break Time','Clear your reds, then pot the black on a separate shot. Hit your colour first. Potting yours keeps your turn. A miss, wrong first hit or white in a pocket passes play. A foul on a potted black loses the rack.');
- let p=document.createElement('p');p.textContent='Tap or drag to aim. Arrows fine-tune. The dotted lines and rings predict the white and first ball hit at the selected power. Tap a portrait to change players.';$('body').append(p);
+ let p=document.createElement('p');p.textContent='Tap or drag to aim. Arrows fine-tune. Guide shows your direction for up to eight ball widths, stopping at the first contact or cushion. Tap Guide to hide it. Tap a portrait to change players.';$('body').append(p);
  option('New rack',rack);option('Choose your face',()=>select(false));option('Choose opponent',()=>select(true));
 };
 new ResizeObserver(resize).observe(canvas);resize();rack();requestAnimationFrame(paint);
